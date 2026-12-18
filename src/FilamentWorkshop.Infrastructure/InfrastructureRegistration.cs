@@ -1,9 +1,11 @@
 using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
+using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
 using FilamentWorkshop.Infrastructure.Catalog;
+using FilamentWorkshop.Infrastructure.Circle;
 using FilamentWorkshop.Infrastructure.Inventory;
 using FilamentWorkshop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -70,6 +72,7 @@ public static class InfrastructureRegistration
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IFilamentRepository, FilamentRepository>();
         services.AddScoped<ICatalogRepository, CatalogRepository>();
+        services.AddScoped<ISharingRepository, SharingRepository>();
         services.AddSingleton<ICatalogSource>(new OpenFilamentDatabaseSnapshot(catalogSnapshot));
 
         return services;

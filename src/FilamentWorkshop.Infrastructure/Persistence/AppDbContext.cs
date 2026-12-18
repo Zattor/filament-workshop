@@ -1,5 +1,6 @@
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
+using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
 using FilamentWorkshop.Infrastructure.Catalog;
@@ -17,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<Filament> Filaments => Set<Filament>();
+
+    public DbSet<SharingExclusion> SharingExclusions => Set<SharingExclusion>();
 
     public DbSet<CatalogVariant> CatalogVariants => Set<CatalogVariant>();
 
@@ -40,6 +43,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             .WithMany()
             .HasForeignKey(filament => filament.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // A user's sharing leaves with their account, and so does every trace of a friend taken out of it.
+        builder.Entity<SharingExclusion>(exclusion =>
+        {
+            exclusion.HasKey(entry => new { entry.OwnerId, entry.FriendId });
+            exclusion.HasOne<AppUser>().WithMany().HasForeignKey(entry => entry.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            exclusion.HasOne<AppUser>().WithMany().HasForeignKey(entry => entry.FriendId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         // The catalogue is a copy of the snapshot that ships with the application, replaced as a whole.
         builder.Entity<CatalogVariant>(variant =>

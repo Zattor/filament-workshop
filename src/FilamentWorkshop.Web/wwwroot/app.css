@@ -5,3 +5,38 @@ h1:focus {
 .validation-message {
     color: var(--bs-form-invalid-color);
 }
+
+/* A switch of the sharing: a button, so that it works without script, drawn like Bootstrap's form switch. */
+.sharing-switch {
+    width: 2.5em;
+    height: 1.4em;
+    flex-shrink: 0;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 1em;
+    background-color: var(--bs-body-bg);
+    position: relative;
+    padding: 0;
+}
+
+.sharing-switch::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.15em;
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    background-color: var(--bs-secondary-color);
+    transform: translateY(-50%);
+}
+
+.sharing-switch[aria-checked="true"] {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary);
+}
+
+.sharing-switch[aria-checked="true"]::after {
+    left: auto;
+    right: 0.15em;
+    background-color: #fff;
+}
