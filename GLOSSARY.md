@@ -64,6 +64,10 @@ _Vermeiden_: ausgeliehen, unterwegs, reserviert
 Zustand einer Anfrage, die ohne Zutun der Beteiligten geendet hat, weil ihr Gegenstand oder einer der beiden nicht mehr erreichbar ist. Ein Grund wird nicht genannt.
 _Vermeiden_: abgelaufen, storniert, ungültig
 
+**Ungelesen**:
+Kennzeichen einer Anfrage aus Sicht einer der beiden Seiten: Die Gegenseite oder die Instanz hat ihren Zustand geändert, und diese Seite hat die Anfrage seither nicht geöffnet. Es zählt nur der letzte Stand, nicht jeder einzelne Wechsel.
+_Vermeiden_: neu, Benachrichtigung, Mitteilung
+
 **Katalog**:
 Die Sammlung von Herstellerangaben, aus der beim Anlegen eines Filaments Vorschläge kommen. Ein Vorschlag wird in das Filament kopiert; das Filament bleibt danach unabhängig vom Katalog.
 _Vermeiden_: Filamentdatenbank, Stammdaten
@@ -99,3 +103,7 @@ _Vermeiden_: Registrierung, Anmeldelink
 **Instanz**:
 Eine von einer Person aus dem Kreis betriebene Installation der Anwendung, auf der alle Freunde ihr Konto haben.
 _Vermeiden_: Server, Mandant
+
+**Datenhinweis**:
+Die feste, für jede Instanz gleiche Seite, die Nutzern sagt, was die Instanz über sie speichert und wer es sehen kann. Sie ist ein Hinweis unter Freunden, kein förmliches Dokument.
+_Vermeiden_: Datenschutzerklärung, Privacy Policy, Impressum
