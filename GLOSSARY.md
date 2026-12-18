@@ -44,6 +44,26 @@ _Vermeiden_: Teilen, Berechtigung, Sichtbarkeit
 Kennzeichen eines Filaments, das trotz Freigabe kein Freund sieht.
 _Vermeiden_: privat, versteckt, nicht freigegeben
 
+**Anfrage**:
+Die Bitte eines Nutzers an einen Freund, genau ein Filament aus dessen Bestand zu bekommen: geliehen, als Teilmenge oder ganz.
+_Vermeiden_: Bestellung, Reservierung, Leihe
+
+**Besitzer**:
+Der Nutzer, in dessen Bestand ein Filament liegt; in einer Anfrage derjenige, der gefragt wird.
+_Vermeiden_: Eigentümer, Verleiher, Anbieter
+
+**Anfragender**:
+Der Nutzer, der eine Anfrage stellt.
+_Vermeiden_: Leiher, Empfänger, Interessent
+
+**Verliehen**:
+Kennzeichen eines Filaments, das der Besitzer einem Anfragenden übergeben, aber noch nicht zurückbekommen hat. Es bleibt im Bestand des Besitzers.
+_Vermeiden_: ausgeliehen, unterwegs, reserviert
+
+**Hinfällig**:
+Zustand einer Anfrage, die ohne Zutun der Beteiligten geendet hat, weil ihr Gegenstand oder einer der beiden nicht mehr erreichbar ist. Ein Grund wird nicht genannt.
+_Vermeiden_: abgelaufen, storniert, ungültig
+
 **Katalog**:
 Die Sammlung von Herstellerangaben, aus der beim Anlegen eines Filaments Vorschläge kommen. Ein Vorschlag wird in das Filament kopiert; das Filament bleibt danach unabhängig vom Katalog.
 _Vermeiden_: Filamentdatenbank, Stammdaten
