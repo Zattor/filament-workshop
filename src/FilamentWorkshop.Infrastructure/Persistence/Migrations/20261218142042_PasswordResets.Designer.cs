@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261218142052_SharingExclusions")]
-    partial class SharingExclusions
+    [Migration("20261218142042_PasswordResets")]
+    partial class PasswordResets
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -42,6 +42,35 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Invitations");
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Accounts.PasswordReset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("PasswordResets");
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
@@ -74,21 +103,6 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("CatalogVariants");
-                });
-
-            modelBuilder.Entity("FilamentWorkshop.Core.Circle.SharingExclusion", b =>
-                {
-                    b.Property<Guid>("OwnerId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("FriendId")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("OwnerId", "FriendId");
-
-                    b.HasIndex("FriendId");
-
-                    b.ToTable("SharingExclusions");
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>
@@ -296,6 +310,15 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Accounts.PasswordReset", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
                 {
                     b.OwnsMany("FilamentWorkshop.Core.Catalog.CatalogSize", "Sizes", b1 =>
@@ -325,21 +348,6 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Sizes");
-                });
-
-            modelBuilder.Entity("FilamentWorkshop.Core.Circle.SharingExclusion", b =>
-                {
-                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("FriendId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>
