@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261218141328_PasswordResets")]
+    [Migration("20261218142042_PasswordResets")]
     partial class PasswordResets
     {
         /// <inheritdoc />
@@ -124,6 +124,9 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal?>("DiameterMillimeters")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsUnopened")
                         .HasColumnType("INTEGER");

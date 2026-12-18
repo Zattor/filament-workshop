@@ -1,0 +1,36 @@
+@page "/invitation/{Token}/data-notice"
+@attribute [AllowAnonymous]
+@inject AccountService Accounts
+@inject NavigationManager Navigation
+
+@* Whoever holds a valid invitation reads the data notice before creating an account; nobody else without one. *@
+@if (valid)
+{
+    <PageTitle>Datenhinweis</PageTitle>
+
+    <a href="invitation/@Token" data-back>Zurück</a>
+
+    <h1>Datenhinweis</h1>
+
+    <DataNoticeText OperatorUserName="@operatorUserName" />
+}
+
+@code {
+    private bool valid;
+    private string? operatorUserName;
+
+    [Parameter]
+    public string Token { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        valid = await Accounts.CheckInvitationAsync(Token) == InvitationState.Valid;
+        if (!valid)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        operatorUserName = await Accounts.FindOperatorUserNameAsync();
+    }
+}

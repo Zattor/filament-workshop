@@ -2,6 +2,7 @@ using System.Globalization;
 using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
+using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure;
 using FilamentWorkshop.Web;
@@ -13,40 +14,22 @@ var german = CultureInfo.GetCultureInfo("de-DE");
 CultureInfo.DefaultThreadCurrentCulture = german;
 CultureInfo.DefaultThreadCurrentUICulture = german;
 
-// A command for the operator runs on the same data and services as the instance, then ends.
-var command = OperatorCommands.From(args);
-if (command is not null && !command.IsValid(Console.Out))
+// Commands of the operator, such as an immediate backup, run instead of the instance.
+if (OperatorCommands.IsCommand(args))
 {
-    return 1;
+    return await OperatorCommands.RunAsync(args);
 }
 
-var builder = WebApplication.CreateBuilder(command is null ? args : []);
+var builder = WebApplication.CreateBuilder(args);
 
 // Logs go to stdout only.
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole();
-if (command is not null)
-{
-    // The command's own output is what the operator reads.
-    builder.Logging.SetMinimumLevel(LogLevel.Warning);
-}
 
-var dataDirectory = Path.GetFullPath(
-    builder.Configuration["DataDirectory"] ?? "data",
-    builder.Environment.ContentRootPath);
+var dataDirectory = InstanceConfiguration.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath);
 
-// One time zone per instance; an unknown id stops the start.
-var timeZone = TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["TimeZone"] ?? "Europe/Berlin");
-
-// The address friends reach the instance at; links the instance hands out are built from it.
-if (!Uri.TryCreate(builder.Configuration["PublicUrl"], UriKind.Absolute, out var publicUrl)
-    || publicUrl.Scheme is not ("http" or "https"))
-{
-    throw new InvalidOperationException(
-        "Set PublicUrl to the public address of the instance, for example https://filament.example.org.");
-}
-
-builder.Services.AddSingleton(new PublicAddress(publicUrl));
+var timeZone = InstanceConfiguration.TimeZone(builder.Configuration);
+builder.Services.AddSingleton(InstanceConfiguration.PublicAddress(builder.Configuration));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(services => new InstanceClock(services.GetRequiredService<TimeProvider>(), timeZone));
 // The catalogue ships with the application and is never fetched from third parties.
@@ -54,10 +37,11 @@ var catalogSnapshot = Path.GetFullPath(
     builder.Configuration["CatalogSnapshot"] ?? Path.Combine("Catalog", "open-filament-database.json.gz"),
     AppContext.BaseDirectory);
 
-builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot);
+builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot, InstanceConfiguration.Backups(builder.Configuration, dataDirectory));
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<CircleService>();
 
 // Every page asks for a sign-in unless it says otherwise.
 builder.Services.AddAuthorizationBuilder()
@@ -76,11 +60,9 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 var app = builder.Build();
 
-await app.Services.MigrateDatabaseAsync();
-
-if (command is not null)
+if (await app.Services.MigrateDatabaseAsync() is { } backupBeforeMigration)
 {
-    return await command.RunAsync(app.Services, Console.Out);
+    app.Logger.LogInformation("Backed up the database to {Path} before migrating it.", backupBeforeMigration);
 }
 
 await using (var scope = app.Services.CreateAsyncScope())
@@ -125,6 +107,8 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 // The instance opens on the inventory.
 app.MapGet("/", () => Results.Redirect("/inventory"));
+
+app.MapInventoryExport();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();

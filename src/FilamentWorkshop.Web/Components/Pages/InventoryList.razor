@@ -64,6 +64,10 @@ else
                         {
                             <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
                         }
+                        @if (filament.IsHidden)
+                        {
+                            <span class="badge text-bg-dark ms-1" data-hidden>verborgen</span>
+                        }
                     </div>
                     <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@filament.RemainingPercent" aria-valuemin="0" aria-valuemax="100">
                         <div class="progress-bar" style="width: @filament.RemainingPercent%"></div>

@@ -1,0 +1,48 @@
+using FilamentWorkshop.Core.Inventory;
+
+namespace FilamentWorkshop.Core.Circle;
+
+/// <summary>Another user of the instance, as every user sees them: by user name and nothing else.</summary>
+public sealed record Friend(Guid Id, string UserName);
+
+/// <summary>
+/// A filament as a friend of its owner sees it: every detail but the catalogue id, and nothing
+/// of whether it could be hidden, since a hidden one is never shown.
+/// </summary>
+public sealed record FriendFilament(
+    Guid Id,
+    string Manufacturer,
+    string Material,
+    string? ProductName,
+    string ColorName,
+    string ColorValue,
+    decimal? DiameterMillimeters,
+    int NominalWeightGrams,
+    int RemainingGrams,
+    int RemainingPercent,
+    bool IsUnopened,
+    string? Note)
+{
+    public static FriendFilament Of(Filament filament) => new(
+        filament.Id,
+        filament.Manufacturer,
+        filament.Material,
+        filament.ProductName,
+        filament.ColorName,
+        filament.ColorValue,
+        filament.DiameterMillimeters,
+        filament.NominalWeightGrams,
+        filament.RemainingGrams,
+        filament.RemainingPercent,
+        filament.IsUnopened,
+        filament.Note);
+}
+
+/// <summary>
+/// The inventory of a friend as far as the viewer may see it. Counts and sums are taken from
+/// these filaments only, so they betray nothing the viewer does not see.
+/// </summary>
+public sealed record FriendInventory(Friend Owner, IReadOnlyList<FriendFilament> Filaments)
+{
+    public int TotalRemainingGrams => Filaments.Sum(filament => filament.RemainingGrams);
+}

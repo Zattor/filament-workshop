@@ -122,6 +122,9 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("DiameterMillimeters")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsUnopened")
                         .HasColumnType("INTEGER");
 

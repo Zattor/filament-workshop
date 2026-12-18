@@ -13,7 +13,7 @@ public partial class OperatorCommandTests
         await using var instance = TestInstance.Start();
         var anna = await instance.SignInOperatorAsync();
 
-        var result = await instance.RunCommandAsync("reset-operator-password");
+        var result = await instance.RunCommandForOutputAsync("reset-operator-password");
 
         Assert.Equal(0, result.ExitCode);
         var link = ResetLink().Match(result.Output);
@@ -33,7 +33,7 @@ public partial class OperatorCommandTests
     {
         await using var instance = TestInstance.Start();
 
-        var result = await instance.RunCommandAsync("reset-operator-password");
+        var result = await instance.RunCommandForOutputAsync("reset-operator-password");
 
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("There is no operator yet", result.Output);
@@ -47,7 +47,7 @@ public partial class OperatorCommandTests
         var anna = await instance.SignInOperatorAsync();
         var ben = await instance.SignUpAsync(TestUser.Ben);
 
-        var result = await instance.RunCommandAsync("transfer-operator", "Ben");
+        var result = await instance.RunCommandForOutputAsync("transfer-operator", "Ben");
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("ben is now the operator", result.Output);
@@ -68,7 +68,7 @@ public partial class OperatorCommandTests
         await using var instance = TestInstance.Start();
         var anna = await instance.SignInOperatorAsync();
 
-        var result = await instance.RunCommandAsync("transfer-operator", "niemand");
+        var result = await instance.RunCommandForOutputAsync("transfer-operator", "niemand");
 
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("There is no account with the user name 'niemand'.", result.Output);
@@ -81,7 +81,7 @@ public partial class OperatorCommandTests
         await using var instance = TestInstance.Start();
         var anna = await instance.SignInOperatorAsync();
 
-        var result = await instance.RunCommandAsync("transfer-operator", "anna");
+        var result = await instance.RunCommandForOutputAsync("transfer-operator", "anna");
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("anna is the operator already.", result.Output);
@@ -90,17 +90,19 @@ public partial class OperatorCommandTests
 
     [Theory]
     [InlineData("transfer-operator")]
+    [InlineData("transfer-operator", "ben", "anna")]
     [InlineData("do-something")]
     public async Task A_wrong_command_prints_the_usage_and_fails(params string[] arguments)
     {
         await using var instance = TestInstance.Start();
 
-        var result = await instance.RunCommandAsync(arguments);
+        var result = await instance.RunCommandForOutputAsync(arguments);
 
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("Usage:", result.Output);
         Assert.Contains("reset-operator-password", result.Output);
         Assert.Contains("transfer-operator <user name>", result.Output);
+        Assert.Contains("backup", result.Output);
     }
 
     [GeneratedRegex(@"https://filament\.example/password-reset/\S+")]

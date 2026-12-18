@@ -1,7 +1,31 @@
 @page "/circle"
+@inject CircleService TheCircle
 
 <PageTitle>Kreis</PageTitle>
 
 <h1>Kreis</h1>
 
-<p>Hier ist noch nichts zu sehen.</p>
+@if (friends.Count == 0)
+{
+    <p data-empty>Außer dir ist noch niemand im Kreis.</p>
+}
+else
+{
+    @* Friends by user name and nothing else: nobody but the operator sees an e-mail address. *@
+    <nav class="list-group" aria-label="Freunde">
+        @foreach (var friend in friends)
+        {
+            <a href="@($"circle/{friend.Id}")" class="list-group-item list-group-item-action" data-friend>@friend.UserName</a>
+        }
+    </nav>
+}
+
+@code {
+    private IReadOnlyList<Friend> friends = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync() =>
+        friends = await TheCircle.ListFriendsAsync(HttpContext.User.AccountId());
+}

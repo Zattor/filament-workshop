@@ -109,6 +109,10 @@ public sealed class AccountService(
 
     public Task<bool> IsOperatorAsync(Guid accountId) => accounts.IsOperatorAsync(accountId);
 
+    /// <summary>Who runs the instance, as everyone in the circle and everyone invited may know.</summary>
+    /// <returns>The user name of the operator, or null while no account exists.</returns>
+    public Task<string?> FindOperatorUserNameAsync() => accounts.FindOperatorUserNameAsync();
+
     public Task<OwnAccount> GetOwnAccountAsync(Guid accountId) => accounts.GetAsync(accountId);
 
     /// <returns>The problems that kept the user name as it was; none if it is changed.</returns>

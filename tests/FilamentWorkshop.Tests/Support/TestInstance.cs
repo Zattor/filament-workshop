@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -24,15 +23,17 @@ public sealed partial class TestInstance : IAsyncDisposable
     public static readonly string TestCatalogSnapshot = Path.Combine(AppContext.BaseDirectory, "Catalog", "test-snapshot.json");
 
     private readonly string? _timeZone;
+    private readonly IReadOnlyDictionary<string, string> _settings;
     private WebApplicationFactory<Program> _baseFactory = null!;
     private WebApplicationFactory<Program> _factory = null!;
     private bool _operatorExists;
 
-    private TestInstance(string dataDirectory, FakeTimeProvider clock, string? timeZone)
+    private TestInstance(string dataDirectory, FakeTimeProvider clock, string? timeZone, IReadOnlyDictionary<string, string> settings)
     {
         DataDirectory = dataDirectory;
         Clock = clock;
         _timeZone = timeZone;
+        _settings = settings;
         Boot();
     }
 
@@ -49,11 +50,47 @@ public sealed partial class TestInstance : IAsyncDisposable
 
     /// <param name="now">The instant the instance's clock starts at.</param>
     /// <param name="timeZone">The configured time zone; null leaves the default in place.</param>
-    public static TestInstance Start(DateTimeOffset? now = null, string? timeZone = null)
+    /// <param name="settings">Further configuration, as the operator would set it in the environment.</param>
+    /// <param name="prepareDataDirectory">Runs on the empty data directory before the first start, for example to leave an older database there.</param>
+    public static TestInstance Start(
+        DateTimeOffset? now = null,
+        string? timeZone = null,
+        IReadOnlyDictionary<string, string>? settings = null,
+        Action<string>? prepareDataDirectory = null)
     {
         var dataDirectory = Directory.CreateTempSubdirectory("filament-workshop-tests-").FullName;
+        prepareDataDirectory?.Invoke(dataDirectory);
         var clock = new FakeTimeProvider(now ?? new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
-        return new TestInstance(dataDirectory, clock, timeZone);
+        return new TestInstance(dataDirectory, clock, timeZone, settings ?? new Dictionary<string, string>());
+    }
+
+    /// <summary>
+    /// Runs the application's entry point with a command, as the operator does in the container,
+    /// against this instance's data and settings.
+    /// </summary>
+    /// <returns>The exit code.</returns>
+    public async Task<int> RunCommandAsync(params string[] command) => (await RunCommandForOutputAsync(command)).ExitCode;
+
+    /// <summary>As <see cref="RunCommandAsync(string[])"/>, keeping what the command printed.</summary>
+    public Task<CommandResult> RunCommandForOutputAsync(params string[] command) =>
+        RunCommandForOutputAsync(DataDirectory, [.. command, .. _settings.Select(setting => $"--{setting.Key}={setting.Value}")]);
+
+    /// <summary>Runs the application's entry point with a command against the given data directory.</summary>
+    /// <returns>The exit code.</returns>
+    public static async Task<int> RunCommandAsync(string dataDirectory, params string[] command) =>
+        (await RunCommandForOutputAsync(dataDirectory, command)).ExitCode;
+
+    private static async Task<CommandResult> RunCommandForOutputAsync(string dataDirectory, string[] command)
+    {
+        string[] args = [.. command, $"--DataDirectory={dataDirectory}", $"--PublicUrl={PublicUrl}"];
+
+        using var output = new StringWriter();
+        CommandOutput.Install();
+        CommandOutput.Current.Value = output;
+
+        // The entry point of top-level statements blocks until the asynchronous body is done.
+        var exitCode = await Task.Run(() => (int)typeof(Program).Assembly.EntryPoint!.Invoke(null, [args])!);
+        return new CommandResult(exitCode, output.ToString());
     }
 
     /// <summary>Stops the instance and starts it again on the same data, as restarting the container does.</summary>
@@ -137,48 +174,6 @@ public sealed partial class TestInstance : IAsyncDisposable
         return new Uri(link).AbsolutePath;
     }
 
-    /// <summary>
-    /// Runs the application with the given arguments next to the running instance, on the same data,
-    /// as the operator does with a command in the container.
-    /// </summary>
-    public async Task<CommandResult> RunCommandAsync(params string[] arguments)
-    {
-        var start = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = AppContext.BaseDirectory,
-            Environment =
-            {
-                ["DataDirectory"] = DataDirectory,
-                ["PublicUrl"] = PublicUrl,
-                ["DOTNET_ENVIRONMENT"] = "Production",
-                ["ASPNETCORE_ENVIRONMENT"] = "Production",
-            },
-        };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "FilamentWorkshop.Web.dll"));
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        try
-        {
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(1));
-        }
-        catch (TimeoutException)
-        {
-            // A command that does not end, such as the server itself started by mistake.
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
-
-        return new CommandResult(process.ExitCode, await output + await error);
-    }
-
     public async ValueTask DisposeAsync()
     {
         await ShutDownAsync();
@@ -202,6 +197,11 @@ public sealed partial class TestInstance : IAsyncDisposable
                 builder.UseSetting("TimeZone", _timeZone);
             }
 
+            foreach (var (key, value) in _settings)
+            {
+                builder.UseSetting(key, value);
+            }
+
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<TimeProvider>();
@@ -222,6 +222,3 @@ public sealed partial class TestInstance : IAsyncDisposable
     [GeneratedRegex(@"https?://\S+/invitation/\S+")]
     private static partial Regex InvitationLink();
 }
-
-/// <summary>What a command printed, standard output and errors together, and how it ended.</summary>
-public sealed record CommandResult(int ExitCode, string Output);
