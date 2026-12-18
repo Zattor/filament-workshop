@@ -21,14 +21,26 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
         await database.Requests.FirstOrDefaultAsync(request =>
             request.RequesterId == requesterId && request.FilamentId == filamentId && Running.Contains(request.State));
 
-    public async Task<IReadOnlyList<Request>> ListForFilamentAsync(Guid filamentId) =>
-        await database.Requests.Where(request => request.FilamentId == filamentId).ToListAsync();
+    public async Task<IReadOnlyList<Request>> ListRunningForFilamentAsync(Guid filamentId) =>
+        await database.Requests.Where(request => request.FilamentId == filamentId && Running.Contains(request.State)).ToListAsync();
+
+    public async Task<IReadOnlyList<Request>> ListRunningBetweenAsync(Guid ownerId, Guid requesterId) =>
+        await database.Requests
+            .Where(request => request.OwnerId == ownerId && request.RequesterId == requesterId && Running.Contains(request.State))
+            .ToListAsync();
+
+    public async Task<IReadOnlyList<Request>> ListHandedOverAsync(IReadOnlyCollection<Guid> filamentIds) =>
+        await database.Requests
+            .AsNoTracking()
+            .Where(request => request.State == RequestState.HandedOver && request.FilamentId != null && filamentIds.Contains(request.FilamentId.Value))
+            .ToListAsync();
 
     public async Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId) =>
         // SQLite cannot order by a DateTimeOffset, so the few requests of one user are ordered here.
         [.. (await database.Requests
                 .AsNoTracking()
-                .Where(request => request.OwnerId == userId || request.RequesterId == userId)
+                .Where(request => (request.OwnerId == userId && !request.RemovedByOwner)
+                    || (request.RequesterId == userId && !request.RemovedByRequester))
                 .ToListAsync())
             .OrderByDescending(request => request.ChangedAt)
             .ThenByDescending(request => request.CreatedAt)];
@@ -36,7 +48,8 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
     public async Task<int> CountUnreadAsync(Guid userId, Guid? except) =>
         await database.Requests.CountAsync(request =>
             request.Id != except
-            && ((request.OwnerId == userId && request.UnreadByOwner) || (request.RequesterId == userId && request.UnreadByRequester)));
+            && ((request.OwnerId == userId && request.UnreadByOwner && !request.RemovedByOwner)
+                || (request.RequesterId == userId && request.UnreadByRequester && !request.RemovedByRequester)));
 
     public async Task SaveChangesAsync() => await database.SaveChangesAsync();
 }

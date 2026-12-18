@@ -138,12 +138,10 @@ public class GiveAwayTests
         var requestId = Id(made);
         var accepted = await ben.SubmitFormAsync(await OpenIncomingAsync(ben), "form[data-answer]", ("Answer.Action", "accept"));
 
-        // Ben hides it meanwhile; Anna gets it all the same, and not hidden.
+        // Hiding it would have let the request lapse, so it is not hidden now; Anna gets it not hidden either.
         var filamentPath = "/" + Rows(await ben.GetAsync("/inventory")).Single().GetAttribute("href");
-        await ben.SubmitFormAsync(await ben.GetAsync(filamentPath + "/edit"), "form", ("Input.Hidden", "true"));
-        Assert.NotNull(Rows(await ben.GetAsync("/inventory")).Single().QuerySelector("[data-hidden]"));
 
-        var given = await ben.SubmitFormAsync(await ben.GetAsync(accepted.Url.AbsolutePath), "form[data-give-whole]");
+        var given = await ben.SubmitFormAsync(accepted, "form[data-give-whole]");
 
         Assert.Equal("abgegeben", given.Text("[data-state]"));
         Assert.Empty(Rows(await ben.GetAsync("/inventory")));
@@ -237,6 +235,37 @@ public class GiveAwayTests
         Assert.Equal(HttpStatusCode.Conflict, part.Status);
         Assert.NotNull(part.Document.QuerySelector("[data-refused]"));
         Assert.Equal("1.000 g von 1.000 g", Text(Rows(await anna.GetAsync("/inventory")).Single(), "[data-amount]"));
+    }
+
+    [Fact]
+    public async Task Giving_away_waits_while_the_filament_is_lent_for_another_request()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        var carla = await instance.SignUpAsync(TestUser.Named("carla"));
+        await AddSomeFilamentAsync(ben);
+        await RequestAsync(anna, "ben", ("Request.Grams", "200"));
+        await RequestAsync(carla, "ben");
+        await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "carla"), "form[data-answer]", ("Answer.Action", "accept"));
+        var accepted = await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "anna"), "form[data-answer]", ("Answer.Action", "accept"));
+        var tapped = await ben.GetAsync("/" + accepted.Document.QuerySelector("[data-give-part]")!.GetAttribute("href"));
+        await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "carla"), "form[data-hand-over]");
+
+        var lent = await ben.GetAsync(accepted.Url.AbsolutePath);
+        Assert.Null(lent.Document.QuerySelector("[data-give-actions]"));
+        Assert.Null((await ben.GetAsync(tapped.Url.PathAndQuery)).Document.QuerySelector("form[data-give-part-form]"));
+        Assert.Equal("Das Filament ist gerade verliehen. Übergeben oder abgeben kannst du es erst, wenn es zurück ist.", lent.Text("[data-lent-hint]"));
+
+        var whole = await ben.SubmitFormAsync(accepted, "form[data-give-whole]");
+        var part = await ben.SubmitFormAsync(tapped, "form[data-give-part-form]");
+
+        Assert.Equal(HttpStatusCode.Conflict, whole.Status);
+        Assert.Equal(HttpStatusCode.Conflict, part.Status);
+        Assert.Equal(lent.Text("[data-lent-hint]"), part.Text("[data-refused]"));
+        Assert.Equal("angenommen", part.Text("[data-state]"));
+        Assert.Equal("1.000 g von 1.000 g", Text(Rows(await ben.GetAsync("/inventory")).Single(), "[data-amount]"));
+        Assert.Empty(Rows(await anna.GetAsync("/inventory")));
     }
 
     private static Guid Id(Page request) => Guid.Parse(request.Url.AbsolutePath.Split('/').Last());

@@ -83,6 +83,19 @@ public sealed class Filament
     }
 
     /// <summary>
+    /// Takes what was used or given away off the remaining amount, which never falls below 0 g;
+    /// the filament is then no longer unopened.
+    /// </summary>
+    /// <returns>Whether it ran out: it fell to 0 g, having had something left.</returns>
+    public bool TakeOff(int grams)
+    {
+        var before = RemainingGrams;
+        RemainingGrams = Math.Max(0, before - grams);
+        IsUnopened = false;
+        return before > 0 && RemainingGrams == 0;
+    }
+
+    /// <summary>
     /// Sets the remaining amount, which is then no longer unopened if it changed.
     /// </summary>
     /// <returns>Whether the amount was accepted: between 0 g and the nominal weight.</returns>

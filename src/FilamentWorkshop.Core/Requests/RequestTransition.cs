@@ -24,6 +24,15 @@ public sealed class RequestTransition
     /// <summary>The requester withdraws an open or accepted request.</summary>
     public static RequestTransition Withdraw { get; } = new(RequestState.Withdrawn, Party.Requester, RequestState.Open, RequestState.Accepted);
 
+    /// <summary>
+    /// The owner hands the filament over for an accepted request; it is lent until it is back, and stays in their inventory.
+    /// Only one request per filament can be handed over at a time.
+    /// </summary>
+    public static RequestTransition HandOver { get; } = new(RequestState.HandedOver, Party.Owner, RequestState.Accepted);
+
+    /// <summary>The owner takes a lent filament back, with what was used of it.</summary>
+    public static RequestTransition Return { get; } = new(RequestState.Returned, Party.Owner, RequestState.HandedOver);
+
     /// <summary>The owner gives away part of the filament of an accepted request; their remaining amount falls by it.</summary>
     public static RequestTransition GivePart { get; } = new(RequestState.GivenAway, Party.Owner, RequestState.Accepted);
 
