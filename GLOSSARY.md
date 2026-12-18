@@ -8,6 +8,18 @@ Verwaltung von 3D-Druck-Filamenten für einen privaten Freundeskreis: eigener Be
 Ein einzelnes physisches Stück Druckmaterial, das einem Nutzer gehört, mit eigenen Angaben zu Hersteller, Material und Farbe sowie eigener Restmenge. Drei Rollen derselben Sorte sind drei Filamente; ob das Material auf einem Träger sitzt oder ein Refill ist, spielt keine Rolle.
 _Vermeiden_: Spule, Rolle, Sorte, Artikel, Produkt
 
+**Farbname**:
+Die Bezeichnung der Farbe eines Filaments in Worten, in der Regel die des Herstellers.
+_Vermeiden_: Farbbezeichnung, Farbe (für den Namen allein)
+
+**Farbwert**:
+Der eine Farbton, unter dem ein Filament in Listen wiedererkannt wird; bei mehrfarbigen Filamenten die Hauptfarbe. Jedes Filament hat genau einen.
+_Vermeiden_: Hex, Farbcode
+
+**Palette**:
+Die feste, für alle Nutzer gleiche Auswahl an Grundfarben, aus der man den Farbwert eines Filaments ohne Vorschlag wählt. Ein frei gewählter Farbwert verändert sie nicht.
+_Vermeiden_: Farbliste, Farbschema
+
 **Nenngewicht**:
 Die Menge Material in Gramm, mit der ein Filament verkauft wurde.
 _Vermeiden_: Füllmenge, Spulengröße
