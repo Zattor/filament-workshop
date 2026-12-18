@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
@@ -22,13 +24,15 @@ public sealed class Browser(Func<HttpClient> connect)
 
     public async Task<Page> GetAsync(string path) => await ReadAsync(await Client.GetAsync(path));
 
-    /// <summary>Fetches a file that is not a page, such as a script, an image or the manifest.</summary>
-    public async Task<FetchedFile> GetFileAsync(string path)
+    /// <summary>A file the instance hands out for download, as it arrives, after following redirects.</summary>
+    public async Task<Download> DownloadAsync(string path)
     {
         using var response = await Client.GetAsync(path);
-        return new FetchedFile(
+        return new Download(
+            response.RequestMessage!.RequestUri!,
             response.StatusCode,
-            response.Content.Headers.ContentType?.MediaType,
+            response.Content.Headers.ContentType?.ToString(),
+            response.Content.Headers.ContentDisposition?.ToString(),
             await response.Content.ReadAsByteArrayAsync());
     }
 
@@ -137,8 +141,12 @@ public sealed record Page(Uri Url, HttpStatusCode Status, IHtmlDocument Document
     public string? Text(string selector) => Document.QuerySelector(selector)?.TextContent.Trim();
 }
 
-/// <summary>A file as the browser received it.</summary>
-public sealed record FetchedFile(HttpStatusCode Status, string? MediaType, byte[] Content)
+/// <summary>A file as the browser received it, byte for byte.</summary>
+public sealed record Download(Uri Url, HttpStatusCode Status, string? ContentType, string? ContentDisposition, byte[] Content)
 {
-    public string Text => System.Text.Encoding.UTF8.GetString(Content);
+    /// <summary>The media type alone, without parameters such as the charset.</summary>
+    public string? MediaType => ContentType is null ? null : MediaTypeHeaderValue.Parse(ContentType).MediaType;
+
+    /// <summary>The content read as UTF-8 text, for scripts and the manifest.</summary>
+    public string Text => Encoding.UTF8.GetString(Content);
 }

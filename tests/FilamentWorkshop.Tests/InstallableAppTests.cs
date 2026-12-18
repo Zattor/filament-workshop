@@ -17,7 +17,7 @@ public class InstallableAppTests
     {
         await using var instance = TestInstance.Start();
 
-        var manifest = await instance.NewBrowser().GetFileAsync("/manifest.webmanifest");
+        var manifest = await instance.NewBrowser().DownloadAsync("/manifest.webmanifest");
 
         Assert.Equal(HttpStatusCode.OK, manifest.Status);
         Assert.Equal("application/manifest+json", manifest.MediaType);
@@ -35,7 +35,7 @@ public class InstallableAppTests
     {
         await using var instance = TestInstance.Start();
         var browser = instance.NewBrowser();
-        var manifest = JsonDocument.Parse((await browser.GetFileAsync("/manifest.webmanifest")).Content).RootElement;
+        var manifest = JsonDocument.Parse((await browser.DownloadAsync("/manifest.webmanifest")).Content).RootElement;
 
         var icons = manifest.GetProperty("icons").EnumerateArray().ToList();
 
@@ -44,7 +44,7 @@ public class InstallableAppTests
         Assert.Contains(icons, icon => icon.GetProperty("sizes").GetString() == "512x512" && Purpose(icon) == "maskable");
         foreach (var icon in icons)
         {
-            var image = await browser.GetFileAsync(icon.GetProperty("src").GetString()!);
+            var image = await browser.DownloadAsync(icon.GetProperty("src").GetString()!);
             Assert.Equal(HttpStatusCode.OK, image.Status);
             Assert.Equal("image/png", image.MediaType);
             Assert.Equal(icon.GetProperty("sizes").GetString(), PngSize(image.Content));
@@ -66,7 +66,7 @@ public class InstallableAppTests
         Assert.Equal(HttpStatusCode.OK, page.Status);
         Assert.Equal("de", page.Document.DocumentElement.GetAttribute("lang"));
         Assert.Equal("/manifest.webmanifest", Resolve(page, page.Document.QuerySelector("link[rel=manifest]")!.GetAttribute("href")!));
-        var touchIcon = await browser.GetFileAsync(Resolve(page, page.Document.QuerySelector("link[rel=apple-touch-icon]")!.GetAttribute("href")!));
+        var touchIcon = await browser.DownloadAsync(Resolve(page, page.Document.QuerySelector("link[rel=apple-touch-icon]")!.GetAttribute("href")!));
         Assert.Equal(HttpStatusCode.OK, touchIcon.Status);
         Assert.Equal("180x180", PngSize(touchIcon.Content));
         Assert.Equal("Filament", page.Document.QuerySelector("meta[name=apple-mobile-web-app-title]")!.GetAttribute("content"));
@@ -80,13 +80,13 @@ public class InstallableAppTests
         var browser = await instance.SignInOperatorAsync();
 
         // At the root, so that it may control every page of the instance.
-        var worker = await browser.GetFileAsync("/service-worker.js");
+        var worker = await browser.DownloadAsync("/service-worker.js");
         var page = await browser.GetAsync("/inventory");
 
         Assert.Equal(HttpStatusCode.OK, worker.Status);
         Assert.Equal("text/javascript", worker.MediaType);
         var scripts = await Task.WhenAll(page.Document.QuerySelectorAll("script[src]")
-            .Select(script => browser.GetFileAsync(Resolve(page, script.GetAttribute("src")!))));
+            .Select(script => browser.DownloadAsync(Resolve(page, script.GetAttribute("src")!))));
         Assert.Contains(scripts, script => script.Text.Contains("navigator.serviceWorker.register('/service-worker.js'"));
     }
 
@@ -95,7 +95,7 @@ public class InstallableAppTests
     {
         await using var instance = TestInstance.Start();
 
-        var worker = (await instance.NewBrowser().GetFileAsync("/service-worker.js")).Text;
+        var worker = (await instance.NewBrowser().DownloadAsync("/service-worker.js")).Text;
 
         // Without a connection there is nothing to read and nothing to write: no cache, no queue of forms.
         Assert.DoesNotContain("caches", worker);
