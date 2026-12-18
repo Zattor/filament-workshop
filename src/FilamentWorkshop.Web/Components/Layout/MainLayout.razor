@@ -3,3 +3,18 @@
 <main class="container py-3">
     @Body
 </main>
+
+@if (HttpContext?.User.Identity?.IsAuthenticated == true)
+{
+    <nav class="tabs" aria-label="Bereiche" data-tabs>
+        <NavLink href="inventory">Bestand</NavLink>
+        <NavLink href="circle">Kreis</NavLink>
+        <NavLink href="requests">Anfragen</NavLink>
+        <NavLink href="more">Mehr</NavLink>
+    </nav>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+}

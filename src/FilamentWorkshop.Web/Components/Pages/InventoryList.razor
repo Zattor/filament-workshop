@@ -1,0 +1,97 @@
+@page "/inventory"
+@using System.Security.Claims
+@inject InventoryService Inventory
+
+<PageTitle>Bestand</PageTitle>
+
+<h1>Bestand</h1>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    @if (inventory.Materials.Count > 0)
+    {
+        <span data-summary>
+            @if (filaments.Count == 1)
+            {
+                @($"1 Filament · {inventory.TotalRemainingGrams:N0} g")
+            }
+            else
+            {
+                @($"{filaments.Count:N0} Filamente · {inventory.TotalRemainingGrams:N0} g")
+            }
+        </span>
+    }
+    <a href="inventory/new" class="btn btn-primary ms-auto">+ Filament</a>
+</div>
+
+@if (inventory.Materials.Count == 0)
+{
+    <p data-empty>Du hast noch kein Filament angelegt.</p>
+}
+else
+{
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Nach Material einschränken" data-filters>
+        <a href="inventory" class="@ChipClass(Material is null)" aria-current="@(Material is null ? "true" : null)">Alle</a>
+        @foreach (var material in inventory.Materials)
+        {
+            <a href="@($"inventory?material={Uri.EscapeDataString(material)}")" class="@ChipClass(material == Material)" aria-current="@(material == Material ? "true" : null)">@material</a>
+        }
+    </nav>
+
+    @if (filaments.Count == 0)
+    {
+        <p>Aus diesem Material hast du kein Filament.</p>
+    }
+
+    <ul class="list-group">
+        @foreach (var filament in filaments)
+        {
+            var percent = filament.RemainingGrams * 100 / filament.NominalWeightGrams;
+            <li class="list-group-item d-flex align-items-center gap-3" data-filament>
+                <span class="color-dot" style="background-color: @filament.ColorValue" data-color-value></span>
+                <div class="flex-grow-1">
+                    <div>
+                        <strong data-manufacturer>@filament.Manufacturer</strong>
+                        <span class="ms-1" data-material>@filament.Material</span>
+                        @if (filament.ProductName is not null)
+                        {
+                            <span class="ms-1" data-product-name>@filament.ProductName</span>
+                        }
+                    </div>
+                    <div class="text-secondary">
+                        <span data-color-name>@filament.ColorName</span>
+                        @if (filament.IsUnopened)
+                        {
+                            <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
+                        }
+                    </div>
+                    <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: @percent%"></div>
+                    </div>
+                </div>
+                <div class="text-end text-nowrap" data-amount>@($"{filament.RemainingGrams:N0} g von {filament.NominalWeightGrams:N0} g")</div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private InventoryView inventory = default!;
+    private IReadOnlyList<Filament> filaments = [];
+
+    /// <summary>The material the list is narrowed to.</summary>
+    [SupplyParameterFromQuery]
+    private string? Material { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        inventory = await Inventory.GetInventoryAsync(
+            Guid.Parse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!), Material = string.IsNullOrEmpty(Material) ? null : Material);
+        filaments = inventory.Filaments;
+    }
+
+    private static string ChipClass(bool chosen) =>
+        chosen ? "badge rounded-pill text-bg-primary text-decoration-none" : "badge rounded-pill text-bg-light border text-decoration-none";
+}

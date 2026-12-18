@@ -1,0 +1,38 @@
+namespace FilamentWorkshop.Core.Inventory;
+
+/// <summary>
+/// A filament (Filament): one physical piece of printing material that belongs to one user.
+/// Three of the same kind are three filaments.
+/// </summary>
+public sealed class Filament
+{
+    public Guid Id { get; init; }
+
+    /// <summary>The account whose inventory (Bestand) the filament lies in.</summary>
+    public required Guid OwnerId { get; init; }
+
+    public required string Manufacturer { get; set; }
+
+    public required string Material { get; set; }
+
+    public string? ProductName { get; set; }
+
+    public required string ColorName { get; set; }
+
+    /// <summary>The colour value (Farbwert) as <c>#rrggbb</c> in lower case.</summary>
+    public required string ColorValue { get; set; }
+
+    public decimal? DiameterMillimeters { get; set; }
+
+    /// <summary>The nominal weight (Nenngewicht) in grams.</summary>
+    public required int NominalWeightGrams { get; set; }
+
+    /// <summary>The remaining amount (Restmenge) in grams, between 0 and the nominal weight.</summary>
+    public required int RemainingGrams { get; set; }
+
+    /// <summary>Still in its original packaging (ungeöffnet); says nothing about the remaining amount.</summary>
+    public required bool IsUnopened { get; set; }
+
+    /// <summary>Free text that friends can read.</summary>
+    public string? Note { get; set; }
+}

@@ -1,6 +1,8 @@
 using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
+using FilamentWorkshop.Infrastructure.Inventory;
 using FilamentWorkshop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -62,6 +64,7 @@ public static class InfrastructureRegistration
         services.AddScoped<IAccounts, IdentityAccounts>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IFilamentRepository, FilamentRepository>();
 
         return services;
     }

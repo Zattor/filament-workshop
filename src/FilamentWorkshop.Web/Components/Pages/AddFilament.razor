@@ -1,0 +1,269 @@
+@page "/inventory/new"
+@using System.Security.Claims
+@using System.Text.RegularExpressions
+@inject InventoryService Inventory
+@inject NavigationManager Navigation
+
+<PageTitle>Filament anlegen</PageTitle>
+
+<a href="inventory" data-back>Zurück</a>
+
+<h1>Filament anlegen</h1>
+
+@if (saved == 1)
+{
+    <p class="alert alert-success" role="status" data-saved>Das Filament ist gespeichert.</p>
+}
+else if (saved > 1)
+{
+    <p class="alert alert-success" role="status" data-saved>@saved Filamente sind gespeichert.</p>
+}
+
+<form method="post" @formname="new-filament" @onsubmit="SaveAsync" novalidate data-filament-form>
+    <AntiforgeryToken />
+
+    @if (Has(FilamentProblem.TextTooLong))
+    {
+        <p class="alert alert-danger" role="alert">Eine der Angaben ist zu lang.</p>
+    }
+
+    <div class="mb-3">
+        <label for="manufacturer" class="form-label">Hersteller</label>
+        <input id="manufacturer" name="Input.Manufacturer" value="@Input.Manufacturer" class="form-control" maxlength="@FilamentRules.MaximumTextLength" />
+        @if (Has(FilamentProblem.ManufacturerMissing))
+        {
+            <div class="validation-message">Gib den Hersteller ein.</div>
+        }
+    </div>
+    <div class="mb-3">
+        <label for="material" class="form-label">Material</label>
+        <input id="material" name="Input.Material" value="@Input.Material" class="form-control" maxlength="@FilamentRules.MaximumTextLength" />
+        @if (Has(FilamentProblem.MaterialMissing))
+        {
+            <div class="validation-message">Gib das Material ein.</div>
+        }
+    </div>
+    <div class="mb-3">
+        <label for="product-name" class="form-label">Produktbezeichnung <span class="text-secondary">(freiwillig)</span></label>
+        <input id="product-name" name="Input.ProductName" value="@Input.ProductName" class="form-control" maxlength="@FilamentRules.MaximumTextLength" />
+    </div>
+
+    <fieldset class="mb-3">
+        <legend class="form-label fs-6">Farbwert</legend>
+        <div class="palette">
+            @foreach (var color in Palette.Colors)
+            {
+                <label title="@color.Name">
+                    <input type="radio" class="visually-hidden" name="Input.Color" value="@color.Value" checked="@(Input.Color == color.Value)" data-color-name="@color.Name" />
+                    <span class="swatch" style="background-color: @color.Value"></span>
+                    <span class="visually-hidden">@color.Name</span>
+                </label>
+            }
+        </div>
+        <div class="d-flex align-items-center gap-2 mt-2">
+            <label class="form-check mb-0">
+                <input type="radio" class="form-check-input" name="Input.Color" value="@CustomColor" checked="@(Input.Color == CustomColor)" data-custom-color />
+                <span class="form-check-label">eigener Ton</span>
+            </label>
+            <input type="color" name="Input.CustomColorValue" value="@Input.CustomColorValue" class="form-control form-control-color" aria-label="Eigener Ton" data-custom-color-value />
+        </div>
+        @if (Has(FilamentProblem.ColorValueInvalid))
+        {
+            <div class="validation-message">Wähle einen Farbwert.</div>
+        }
+    </fieldset>
+
+    <div class="mb-3">
+        <label for="color-name" class="form-label">Farbname</label>
+        <input id="color-name" name="Input.ColorName" value="@Input.ColorName" class="form-control" maxlength="@FilamentRules.MaximumTextLength" data-color-name-field />
+        @if (Has(FilamentProblem.ColorNameMissing))
+        {
+            <div class="validation-message">Gib einen Farbnamen ein.</div>
+        }
+    </div>
+
+    <div class="row">
+        <div class="col mb-3">
+            <label for="diameter" class="form-label">Durchmesser</label>
+            <select id="diameter" name="Input.Diameter" class="form-select">
+                <option value="1.75" selected="@(Input.Diameter == "1.75")">1,75 mm</option>
+                <option value="2.85" selected="@(Input.Diameter == "2.85")">2,85 mm</option>
+                <option value="" selected="@(Input.Diameter == "")">keine Angabe</option>
+            </select>
+            @if (Has(FilamentProblem.DiameterInvalid))
+            {
+                <div class="validation-message">Wähle 1,75 mm oder 2,85 mm.</div>
+            }
+        </div>
+        <div class="col mb-3">
+            <label for="nominal-weight" class="form-label">Nenngewicht in g</label>
+            <input id="nominal-weight" name="Input.NominalWeightGrams" value="@Input.NominalWeightGrams" class="form-control" inputmode="numeric" />
+            @if (Has(FilamentProblem.NominalWeightInvalid))
+            {
+                <div class="validation-message">Gib das Nenngewicht in ganzen Gramm an, von 1 bis 50.000.</div>
+            }
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label for="count" class="form-label">Anzahl</label>
+        <input id="count" name="Input.Count" value="@Input.Count" class="form-control" inputmode="numeric" data-count />
+        @if (Has(FilamentProblem.CountInvalid))
+        {
+            <div class="validation-message">Gib eine Anzahl von 1 bis 50 an.</div>
+        }
+        <div class="form-text" hidden="@(!several)" data-several-hint>
+            Bei einer Anzahl über 1 entstehen nur ungeöffnete Filamente mit voller Restmenge. Ein angebrochenes passt du danach in der Liste einzeln an.
+        </div>
+        @if (Has(FilamentProblem.SeveralNotUnopenedAndFull))
+        {
+            <div class="validation-message">Mehrere Filamente auf einmal legst du nur ungeöffnet und mit voller Restmenge an.</div>
+        }
+    </div>
+
+    <div class="form-check mb-3">
+        @* Fixed for several filaments, yet not disabled: a disabled box would not be sent. *@
+        <input id="unopened" type="checkbox" class="form-check-input" name="Input.Unopened" value="true" checked="@(Input.Unopened || several)" aria-disabled="@(several ? "true" : "false")" data-unopened />
+        <label for="unopened" class="form-check-label">ungeöffnet</label>
+    </div>
+    <div class="mb-3" hidden="@(!asksForRemaining)" data-remaining-field>
+        <label for="remaining" class="form-label">Restmenge in g</label>
+        <input id="remaining" name="Input.RemainingGrams" value="@Input.RemainingGrams" class="form-control" inputmode="numeric" disabled="@(!asksForRemaining)" data-remaining />
+        @if (Has(FilamentProblem.RemainingInvalid))
+        {
+            <div class="validation-message">Gib die Restmenge in ganzen Gramm an, von 0 bis zum Nenngewicht.</div>
+        }
+    </div>
+
+    <div class="mb-3">
+        <label for="note" class="form-label">Notiz <span class="text-secondary" data-note-hint>(für Freunde sichtbar)</span></label>
+        <textarea id="note" name="Input.Note" class="form-control" rows="2" maxlength="@FilamentRules.MaximumNoteLength">@Input.Note</textarea>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Speichern</button>
+        <button type="submit" class="btn btn-outline-primary" name="Input.Then" value="@AddAnother">Speichern und weiteres anlegen</button>
+    </div>
+</form>
+
+@code {
+    private const string CustomColor = "custom";
+    private const string AddAnother = "another";
+
+    private static readonly Regex GermanWholeNumber = new(@"^(\d+|\d{1,3}(\.\d{3})+)$");
+
+    private IReadOnlyList<FilamentProblem> problems = [];
+
+    /// <summary>How many filaments the form saved just before it was opened for a further one.</summary>
+    private int saved;
+
+    /// <summary>More than one filament is asked for: they are all unopened and full.</summary>
+    private bool several;
+    private bool asksForRemaining;
+
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    [SupplyParameterFromForm]
+    private FilamentInput Input { get; set; } = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        // A new filament starts out unopened. A submitted form says so itself: an unticked box is not sent.
+        Input ??= new() { Unopened = true };
+        ReadState();
+
+        // The form posts back to its own address; only the fresh form says what was saved before.
+        if (HttpMethods.IsGet(HttpContext.Request.Method) && int.TryParse(Saved, out var count))
+        {
+            saved = count;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var count = WholeNumber(Input.Count) ?? 0;
+        problems = await Inventory.AddFilamentsAsync(
+            Guid.Parse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+            new NewFilament(
+                Input.Manufacturer ?? string.Empty,
+                Input.Material ?? string.Empty,
+                Input.ProductName,
+                Input.ColorName ?? string.Empty,
+                (Input.Color == CustomColor ? Input.CustomColorValue : Input.Color) ?? string.Empty,
+                Input.Diameter switch
+                {
+                    null or "" => (decimal?)null,
+                    "1.75" => 1.75m,
+                    "2.85" => 2.85m,
+                    _ => 0, // no diameter there is
+                },
+                WholeNumber(Input.NominalWeightGrams) ?? 0,
+                Input.Unopened,
+                string.IsNullOrWhiteSpace(Input.RemainingGrams) ? null : WholeNumber(Input.RemainingGrams) ?? -1,
+                Input.Note),
+            count);
+
+        if (problems.Count > 0)
+        {
+            ReadState();
+        }
+        else if (Input.Then == AddAnother)
+        {
+            Navigation.NavigateTo($"/inventory/new?saved={count}");
+        }
+        else
+        {
+            Navigation.NavigateTo("/inventory");
+        }
+    }
+
+    private void ReadState()
+    {
+        several = WholeNumber(Input.Count) > 1;
+        asksForRemaining = !several && !Input.Unopened;
+    }
+
+    private bool Has(FilamentProblem problem) => problems.Contains(problem);
+
+    /// <summary>Reads a whole number as it is written in German, "1.000" included; null if it is none.</summary>
+    private static int? WholeNumber(string? text) =>
+        text is not null && GermanWholeNumber.IsMatch(text.Trim()) && int.TryParse(text.Trim().Replace(".", string.Empty), out var number)
+            ? number
+            : null;
+
+
+    private sealed class FilamentInput
+    {
+        public string? Manufacturer { get; set; }
+
+        public string? Material { get; set; }
+
+        public string? ProductName { get; set; }
+
+        public string? ColorName { get; set; }
+
+        /// <summary>A colour value from the palette, or <see cref="CustomColor"/> for the tone in <see cref="CustomColorValue"/>.</summary>
+        public string? Color { get; set; }
+
+        public string? CustomColorValue { get; set; } = "#808080";
+
+        public string? Diameter { get; set; } = "1.75";
+
+        public string? NominalWeightGrams { get; set; } = "1000";
+
+        public string? Count { get; set; } = "1";
+
+        public bool Unopened { get; set; }
+
+        public string? RemainingGrams { get; set; }
+
+        public string? Note { get; set; }
+
+        /// <summary>Where to go after saving: <see cref="AddAnother"/> or, by default, the inventory.</summary>
+        public string? Then { get; set; }
+    }
+}

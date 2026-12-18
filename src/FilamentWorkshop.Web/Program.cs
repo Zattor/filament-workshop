@@ -1,6 +1,7 @@
 using System.Globalization;
 using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure;
 using FilamentWorkshop.Web.Components;
 using Microsoft.AspNetCore.Authorization;
@@ -35,6 +36,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(services => new InstanceClock(services.GetRequiredService<TimeProvider>(), timeZone));
 builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login");
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<InventoryService>();
 
 // Every page asks for a sign-in unless it says otherwise.
 builder.Services.AddAuthorizationBuilder()

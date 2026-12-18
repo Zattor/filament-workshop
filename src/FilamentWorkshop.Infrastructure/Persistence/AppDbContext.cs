@@ -1,4 +1,5 @@
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 {
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
+    public DbSet<Filament> Filaments => Set<Filament>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -24,5 +27,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             .HasFilter("\"IsOperator\" = 1");
 
         builder.Entity<Invitation>().HasIndex(invitation => invitation.TokenHash).IsUnique();
+
+        // A filament leaves with the account it belongs to.
+        builder.Entity<Filament>()
+            .HasOne<AppUser>()
+            .WithMany()
+            .HasForeignKey(filament => filament.OwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,0 +1,20 @@
+@page "/more"
+@inject AccountService Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>Mehr</PageTitle>
+
+<h1>Mehr</h1>
+
+<form method="post" @formname="sign-out" @onsubmit="SignOutAsync" data-sign-out>
+    <AntiforgeryToken />
+    <button type="submit" class="btn btn-outline-secondary">Abmelden</button>
+</form>
+
+@code {
+    private async Task SignOutAsync()
+    {
+        await Accounts.SignOutAsync();
+        Navigation.NavigateTo("/login");
+    }
+}

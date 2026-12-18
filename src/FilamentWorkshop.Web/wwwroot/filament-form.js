@@ -1,0 +1,43 @@
+// Keeps the form for a new filament in step with what is typed. The server renders the same
+// state from what was sent, so this only saves the round trip.
+document.addEventListener('input', event => {
+    const form = event.target.closest?.('form[data-filament-form]');
+    if (!form) {
+        return;
+    }
+
+    const changed = event.target;
+    if (changed.matches('[data-color-name]')) {
+        // Suggest the name of the palette colour, unless the user has written one of their own.
+        const name = form.querySelector('[data-color-name-field]');
+        if (name.value === '' || name.value === name.dataset.suggested) {
+            name.value = changed.dataset.colorName;
+            name.dataset.suggested = name.value;
+        }
+    } else if (changed.matches('[data-custom-color-value]')) {
+        form.querySelector('[data-custom-color]').checked = true;
+    }
+
+    const unopened = form.querySelector('[data-unopened]');
+    const remaining = form.querySelector('[data-remaining]');
+    // Whole numbers as written in German, "1.000" included; the server reads them the same way.
+    const count = form.querySelector('[data-count]').value.trim();
+    const several = /^(\d+|\d{1,3}(\.\d{3})+)$/.test(count) && parseInt(count.replaceAll('.', ''), 10) > 1;
+    if (several) {
+        unopened.checked = true;
+    }
+
+    unopened.setAttribute('aria-disabled', several ? 'true' : 'false');
+    form.querySelector('[data-several-hint]').hidden = !several;
+
+    const asksForRemaining = !several && !unopened.checked;
+    form.querySelector('[data-remaining-field]').hidden = !asksForRemaining;
+    remaining.disabled = !asksForRemaining;
+});
+
+// "Unopened" is fixed while several filaments are asked for.
+document.addEventListener('click', event => {
+    if (event.target.matches?.('form[data-filament-form] [data-unopened][aria-disabled="true"]')) {
+        event.preventDefault();
+    }
+});
