@@ -29,6 +29,7 @@ public sealed class InventoryService(IFilamentRepository filaments)
             NominalWeightGrams = nominalWeightGrams,
             RemainingGrams = filament.RemainingGrams ?? nominalWeightGrams,
             IsUnopened = filament.IsUnopened,
+            IsHidden = filament.IsHidden,
             Note = filament.Note,
             CatalogId = filament.CatalogId,
         })]);
@@ -94,6 +95,7 @@ public sealed class InventoryService(IFilamentRepository filaments)
         filament.NominalWeightGrams = details.NominalWeightGrams!.Value;
         filament.RemainingGrams = details.RemainingGrams ?? filament.NominalWeightGrams;
         filament.IsUnopened = details.IsUnopened;
+        filament.IsHidden = details.IsHidden;
         filament.Note = details.Note;
         await filaments.SaveChangesAsync();
         return [];
