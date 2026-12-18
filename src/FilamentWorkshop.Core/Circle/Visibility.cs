@@ -4,8 +4,8 @@ namespace FilamentWorkshop.Core.Circle;
 
 /// <summary>
 /// The one rule that decides whether a filament is there for a given viewer among the owner's friends.
-/// Every view of other users' filaments asks it: a friend's inventory, and later the search in the
-/// circle and making a request. The owner's own views list all of their filaments without it.
+/// Every view of other users' filaments asks it: a friend's inventory, the search in the
+/// circle, and later making a request. The owner's own views list all of their filaments without it.
 /// </summary>
 public static class Visibility
 {
