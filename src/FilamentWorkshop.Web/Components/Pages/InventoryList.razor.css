@@ -9,3 +9,7 @@
 .progress {
     height: 0.4rem;
 }
+
+.list-group-item-action {
+    cursor: pointer;
+}

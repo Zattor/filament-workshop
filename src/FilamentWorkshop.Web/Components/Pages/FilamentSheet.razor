@@ -1,0 +1,172 @@
+@inject InventoryService Inventory
+@inject NavigationManager Navigation
+
+@*
+    The sheet that rises from below when a filament in the list is tapped. It is part of the
+    inventory page at the filament's own address, so it needs no connection: every action is a
+    plain form, and closing it is a link back to the list.
+*@
+<a href="inventory" class="sheet-backdrop" aria-label="Schließen" data-close></a>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-sheet>
+    <div class="d-flex align-items-start gap-2 mb-2">
+        <span class="color-dot" style="background-color: @Filament.ColorValue"></span>
+        <div class="flex-grow-1">
+            <h2 id="sheet-title" class="h5 mb-0">
+                @Filament.Manufacturer <span data-sheet-material>@Filament.Material</span>@(Filament.ProductName is null ? null : $" {Filament.ProductName}")
+            </h2>
+            <div class="text-secondary">@Filament.ColorName</div>
+        </div>
+        <a href="inventory" class="btn-close" aria-label="Schließen"></a>
+    </div>
+    <p data-sheet-amount>@($"{Filament.RemainingGrams:N0} g von {Filament.NominalWeightGrams:N0} g · {Filament.RemainingPercent} %")</p>
+
+    @if (IsUsedUp || Ask == Delete)
+    {
+        <p class="fw-semibold" data-question>@(IsUsedUp ? "Filament aufgebraucht, löschen?" : "Filament löschen?")</p>
+        <div class="d-flex gap-2">
+            <form method="post" @formname="delete" @onsubmit="DeleteAsync" data-delete>
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-danger">Löschen</button>
+            </form>
+            @if (IsUsedUp)
+            {
+                @* It already has 0 g; keeping it only closes the sheet. *@
+                <a href="inventory" class="btn btn-outline-secondary" data-keep>Behalten</a>
+            }
+            else
+            {
+                <a href="@($"inventory/{Filament.Id}")" class="btn btn-outline-secondary" data-keep>Abbrechen</a>
+            }
+        </div>
+    }
+    else
+    {
+    <form method="post" @formname="set-remaining" @onsubmit="SetRemainingAsync" novalidate class="mb-3" data-set-remaining>
+        <AntiforgeryToken />
+        <label for="remaining-grams" class="form-label">Restmenge</label>
+        <input type="range" class="form-range" min="0" max="@Filament.NominalWeightGrams" step="@SliderStepGrams" value="@Filament.RemainingGrams" aria-label="Restmenge in 50-g-Schritten" data-remaining-slider />
+        <div class="input-group">
+            <input id="remaining-grams" name="Remaining.Grams" value="@Remaining.Grams" class="form-control" inputmode="numeric" data-remaining-grams />
+            <span class="input-group-text">g</span>
+        </div>
+        @if (remainingRefused)
+        {
+            <div class="validation-message">@($"Gib die Restmenge in ganzen Gramm an, von 0 bis {Filament.NominalWeightGrams:N0}.")</div>
+        }
+        <button type="submit" class="btn btn-primary mt-2">Restmenge speichern</button>
+    </form>
+
+    <form method="post" @formname="consume" @onsubmit="ConsumeAsync" novalidate class="mb-3" data-consume>
+        <AntiforgeryToken />
+        <label for="consumed-grams" class="form-label">verbraucht in g</label>
+        <div class="input-group">
+            <input id="consumed-grams" name="Consumption.Grams" value="@Consumption.Grams" class="form-control" inputmode="numeric" />
+            <button type="submit" class="btn btn-outline-primary">Abziehen</button>
+        </div>
+        @if (consumptionRefused)
+        {
+            <div class="validation-message">Gib die verbrauchte Menge in ganzen Gramm an, mindestens 1.</div>
+        }
+    </form>
+
+    <div class="d-flex flex-wrap gap-2 border-top pt-3">
+        <a href="@($"inventory/{Filament.Id}/edit")" class="btn btn-outline-secondary" data-edit>Bearbeiten</a>
+        <form method="post" @formname="duplicate" @onsubmit="DuplicateAsync" data-duplicate>
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-outline-secondary">Duplizieren</button>
+        </form>
+        <a href="@($"inventory/{Filament.Id}?ask={Delete}")" class="btn btn-outline-danger ms-auto" data-delete>Löschen</a>
+    </div>
+    }
+</section>
+
+@code {
+    /// <summary>The value of <see cref="Ask"/> after the remaining amount fell to 0 g.</summary>
+    public const string UsedUp = "used-up";
+
+    /// <summary>The value of <see cref="Ask"/> before deleting a filament on purpose.</summary>
+    public const string Delete = "delete";
+
+    /// <summary>The slider moves in steps of this many grams; the exact value takes any.</summary>
+    private const int SliderStepGrams = 50;
+
+    private bool remainingRefused;
+    private bool consumptionRefused;
+
+    [Parameter, EditorRequired]
+    public Filament Filament { get; set; } = default!;
+
+    /// <summary>The question the sheet asks instead of offering its actions; null for none.</summary>
+    [Parameter]
+    public string? Ask { get; set; }
+
+    /// <summary>Asked only while nothing is left, whatever the address says.</summary>
+    private bool IsUsedUp => Ask == UsedUp && Filament.RemainingGrams == 0;
+
+    [SupplyParameterFromForm(FormName = "set-remaining")]
+    private AmountInput Remaining { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "consume")]
+    private AmountInput Consumption { get; set; } = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        Remaining ??= new() { Grams = Filament.RemainingGrams.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        Consumption ??= new();
+    }
+
+    private async Task SetRemainingAsync()
+    {
+        var grams = GermanNumber.WholeNumber(Remaining.Grams);
+        var change = grams is null
+            ? RemainingChange.Invalid
+            : await Inventory.SetRemainingAsync(HttpContext.User.AccountId(), Filament.Id, grams.Value);
+        remainingRefused = change == RemainingChange.Invalid;
+        NavigateAfter(change);
+    }
+
+    private async Task ConsumeAsync()
+    {
+        var grams = GermanNumber.WholeNumber(Consumption.Grams);
+        var change = grams is null
+            ? RemainingChange.Invalid
+            : await Inventory.ConsumeAsync(HttpContext.User.AccountId(), Filament.Id, grams.Value);
+        consumptionRefused = change == RemainingChange.Invalid;
+        NavigateAfter(change);
+    }
+
+    private async Task DuplicateAsync()
+    {
+        await Inventory.DuplicateAsync(HttpContext.User.AccountId(), Filament.Id);
+        Navigation.NavigateTo("/inventory");
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Inventory.DeleteAsync(HttpContext.User.AccountId(), Filament.Id);
+        Navigation.NavigateTo("/inventory");
+    }
+
+    /// <summary>Closes the sheet after a saved change, or asks about a used-up filament; a refused one stays open with its message.</summary>
+    private void NavigateAfter(RemainingChange change)
+    {
+        switch (change)
+        {
+            case RemainingChange.Saved or RemainingChange.NotFound:
+                Navigation.NavigateTo("/inventory");
+                break;
+            case RemainingChange.UsedUp:
+                // A fresh request, so that the list beneath the question shows the 0 g already.
+                Navigation.NavigateTo($"/inventory/{Filament.Id}?ask={UsedUp}");
+                break;
+        }
+    }
+
+    private sealed class AmountInput
+    {
+        public string? Grams { get; set; }
+    }
+}

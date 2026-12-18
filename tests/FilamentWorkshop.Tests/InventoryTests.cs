@@ -469,6 +469,8 @@ public class InventoryTests
     [Theory]
     [InlineData("/inventory")]
     [InlineData("/inventory/new")]
+    [InlineData("/inventory/0b8f2a4e-5d1c-4b7a-9e3f-1a2b3c4d5e6f")]
+    [InlineData("/inventory/0b8f2a4e-5d1c-4b7a-9e3f-1a2b3c4d5e6f/edit")]
     public async Task The_inventory_asks_for_a_sign_in(string path)
     {
         await using var instance = TestInstance.Start();

@@ -34,6 +34,107 @@ public sealed class InventoryService(IFilamentRepository filaments)
         return [];
     }
 
+    /// <summary>One filament of the owner's inventory; null if there is none such.</summary>
+    public Task<Filament?> GetFilamentAsync(Guid ownerId, Guid filamentId) => filaments.FindAsync(ownerId, filamentId);
+
+    /// <summary>Sets the remaining amount to a value between 0 g and the nominal weight.</summary>
+    public async Task<RemainingChange> SetRemainingAsync(Guid ownerId, Guid filamentId, int grams)
+    {
+        if (await filaments.FindAsync(ownerId, filamentId) is not { } filament)
+        {
+            return RemainingChange.NotFound;
+        }
+
+        return await ChangeRemainingAsync(filament, grams);
+    }
+
+    /// <summary>
+    /// Subtracts what was used from the remaining amount, which never falls below 0 g;
+    /// the same as setting the remaining amount to what is left.
+    /// </summary>
+    /// <param name="grams">At least 1.</param>
+    public async Task<RemainingChange> ConsumeAsync(Guid ownerId, Guid filamentId, int grams)
+    {
+        if (await filaments.FindAsync(ownerId, filamentId) is not { } filament)
+        {
+            return RemainingChange.NotFound;
+        }
+
+        return grams < 1
+            ? RemainingChange.Invalid
+            : await ChangeRemainingAsync(filament, Math.Max(0, filament.RemainingGrams - grams));
+    }
+
+    /// <summary>
+    /// Replaces every detail of the filament with what was stated, by the same rules as adding one.
+    /// </summary>
+    /// <returns>The problems that kept the details from being saved; null if there is no such filament.</returns>
+    public async Task<IReadOnlyList<FilamentProblem>?> UpdateFilamentAsync(Guid ownerId, Guid filamentId, NewFilament details)
+    {
+        if (await filaments.FindAsync(ownerId, filamentId) is not { } filament)
+        {
+            return null;
+        }
+
+        details = Normalized(details);
+        var problems = FilamentRules.Check(details, count: 1);
+        if (problems.Count > 0)
+        {
+            return problems;
+        }
+
+        filament.Manufacturer = details.Manufacturer;
+        filament.Material = details.Material;
+        filament.ProductName = details.ProductName;
+        filament.ColorName = details.ColorName;
+        filament.ColorValue = details.ColorValue;
+        filament.DiameterMillimeters = details.DiameterMillimeters;
+        filament.NominalWeightGrams = details.NominalWeightGrams!.Value;
+        filament.RemainingGrams = details.RemainingGrams ?? filament.NominalWeightGrams;
+        filament.IsUnopened = details.IsUnopened;
+        filament.Note = details.Note;
+        await filaments.SaveChangesAsync();
+        return [];
+    }
+
+    /// <summary>Adds a further filament with the same details to the owner's inventory.</summary>
+    /// <returns>Whether there was such a filament to copy.</returns>
+    public async Task<bool> DuplicateAsync(Guid ownerId, Guid filamentId)
+    {
+        if (await filaments.FindAsync(ownerId, filamentId) is not { } original)
+        {
+            return false;
+        }
+
+        await filaments.AddAsync([original.Copy()]);
+        return true;
+    }
+
+    /// <summary>Takes the filament out of the owner's inventory for good; there is no history of used-up filaments.</summary>
+    /// <returns>Whether there was such a filament.</returns>
+    public async Task<bool> DeleteAsync(Guid ownerId, Guid filamentId)
+    {
+        if (await filaments.FindAsync(ownerId, filamentId) is not { } filament)
+        {
+            return false;
+        }
+
+        await filaments.RemoveAsync(filament);
+        return true;
+    }
+
+    private async Task<RemainingChange> ChangeRemainingAsync(Filament filament, int grams)
+    {
+        var before = filament.RemainingGrams;
+        if (!filament.SetRemaining(grams))
+        {
+            return RemainingChange.Invalid;
+        }
+
+        await filaments.SaveChangesAsync();
+        return before > 0 && filament.RemainingGrams == 0 ? RemainingChange.UsedUp : RemainingChange.Saved;
+    }
+
     /// <summary>
     /// What stands in the way of adding the filaments, without adding them: for a caller that
     /// already knows of problems of its own and wants to name all of them at once.

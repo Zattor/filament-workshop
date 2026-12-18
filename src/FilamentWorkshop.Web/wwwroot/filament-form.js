@@ -1,4 +1,4 @@
-// Keeps the form for a new filament in step with what is typed. The server renders the same
+// Keeps the form for a filament in step with what is typed. The server renders the same
 // state from what was sent, so this only saves the round trip.
 document.addEventListener('input', event => {
     const form = event.target.closest?.('form[data-filament-form]');
@@ -22,14 +22,18 @@ document.addEventListener('input', event => {
     const unopened = form.querySelector('[data-unopened]');
     const remaining = form.querySelector('[data-remaining]');
     // Whole numbers as written in German, "1.000" included; the server reads them the same way.
-    const count = form.querySelector('[data-count]').value.trim();
+    // The form for editing one filament has no count.
+    const count = form.querySelector('[data-count]')?.value.trim() ?? '';
     const several = /^(\d+|\d{1,3}(\.\d{3})+)$/.test(count) && parseInt(count.replaceAll('.', ''), 10) > 1;
     if (several) {
         unopened.checked = true;
     }
 
     unopened.setAttribute('aria-disabled', several ? 'true' : 'false');
-    form.querySelector('[data-several-hint]').hidden = !several;
+    const severalHint = form.querySelector('[data-several-hint]');
+    if (severalHint) {
+        severalHint.hidden = !several;
+    }
 
     const asksForRemaining = !several && !unopened.checked;
     form.querySelector('[data-remaining-field]').hidden = !asksForRemaining;
@@ -44,5 +48,25 @@ document.addEventListener('input', event => {
 document.addEventListener('click', event => {
     if (event.target.matches?.('form[data-filament-form] [data-unopened][aria-disabled="true"]')) {
         event.preventDefault();
+    }
+});
+
+// The slider and the exact value in the sheet of a filament are two ways to one remaining amount.
+// Only the exact value is sent, so the sheet works without this too.
+document.addEventListener('input', event => {
+    const form = event.target.closest?.('form[data-set-remaining]');
+    if (!form) {
+        return;
+    }
+
+    const slider = form.querySelector('[data-remaining-slider]');
+    const grams = form.querySelector('[data-remaining-grams]');
+    if (event.target === slider) {
+        grams.value = slider.value;
+    } else if (event.target === grams) {
+        const text = grams.value.trim();
+        if (/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) {
+            slider.value = parseInt(text.replaceAll('.', ''), 10);
+        }
     }
 });

@@ -1,5 +1,7 @@
 @page "/inventory"
+@page "/inventory/{Id:guid}"
 @inject InventoryService Inventory
+@inject NavigationManager Navigation
 
 <PageTitle>Bestand</PageTitle>
 
@@ -41,10 +43,11 @@ else
         <p>Aus diesem Material hast du kein Filament.</p>
     }
 
-    <ul class="list-group">
+    <div class="list-group">
         @foreach (var filament in filaments)
         {
-            <li class="list-group-item d-flex align-items-center gap-3" data-filament>
+            @* A tap opens the sheet for this filament; the list stays beneath it. *@
+            <a href="@($"inventory/{filament.Id}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3" data-filament>
                 <span class="color-dot" style="background-color: @filament.ColorValue" data-color-value></span>
                 <div class="flex-grow-1">
                     <div>
@@ -67,9 +70,14 @@ else
                     </div>
                 </div>
                 <div class="text-end text-nowrap" data-amount>@($"{filament.RemainingGrams:N0} g von {filament.NominalWeightGrams:N0} g")</div>
-            </li>
+            </a>
         }
-    </ul>
+    </div>
+}
+
+@if (sheetFilament is not null)
+{
+    <FilamentSheet Filament="sheetFilament" Ask="@Ask" />
 }
 
 @code {
@@ -80,13 +88,35 @@ else
     [SupplyParameterFromQuery]
     private string? Material { get; set; }
 
+    /// <summary>The filament whose sheet is open; null for the list alone.</summary>
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    /// <summary>The question the sheet asks, if any; see <see cref="FilamentSheet.Ask"/>.</summary>
+    [SupplyParameterFromQuery]
+    private string? Ask { get; set; }
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
+    private Filament? sheetFilament;
+
     protected override async Task OnInitializedAsync()
     {
-        inventory = await Inventory.GetInventoryAsync(
-            HttpContext.User.AccountId(), Material);
+        var owner = HttpContext.User.AccountId();
+        if (Id is { } id)
+        {
+            sheetFilament = await Inventory.GetFilamentAsync(owner, id);
+            if (sheetFilament is null)
+            {
+                // Another user's filament, or one that is gone: it is not there for this user.
+                inventory = new InventoryView([], [], Material: null);
+                Navigation.NotFound();
+                return;
+            }
+        }
+
+        inventory = await Inventory.GetInventoryAsync(owner, Material);
         filaments = inventory.Filaments;
     }
 

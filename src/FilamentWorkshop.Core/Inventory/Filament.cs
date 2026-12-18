@@ -43,4 +43,40 @@ public sealed class Filament
 
     /// <summary>Free text that friends can read.</summary>
     public string? Note { get; set; }
+
+    /// <summary>A further, independent filament with the same details, in the same inventory.</summary>
+    public Filament Copy() => new()
+    {
+        OwnerId = OwnerId,
+        Manufacturer = Manufacturer,
+        Material = Material,
+        ProductName = ProductName,
+        ColorName = ColorName,
+        ColorValue = ColorValue,
+        DiameterMillimeters = DiameterMillimeters,
+        NominalWeightGrams = NominalWeightGrams,
+        RemainingGrams = RemainingGrams,
+        IsUnopened = IsUnopened,
+        Note = Note,
+    };
+
+    /// <summary>
+    /// Sets the remaining amount, which is then no longer unopened if it changed.
+    /// </summary>
+    /// <returns>Whether the amount was accepted: between 0 g and the nominal weight.</returns>
+    public bool SetRemaining(int grams)
+    {
+        if (grams < 0 || grams > NominalWeightGrams)
+        {
+            return false;
+        }
+
+        if (grams != RemainingGrams)
+        {
+            RemainingGrams = grams;
+            IsUnopened = false;
+        }
+
+        return true;
+    }
 }

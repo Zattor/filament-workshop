@@ -26,4 +26,15 @@ internal sealed class FilamentRepository(AppDbContext database) : IFilamentRepos
             .ThenByDescending(filament => filament.RemainingGrams)
             .ThenBy(filament => filament.Id)
             .ToListAsync();
+
+    public async Task<Filament?> FindAsync(Guid ownerId, Guid filamentId) =>
+        await database.Filaments.SingleOrDefaultAsync(filament => filament.Id == filamentId && filament.OwnerId == ownerId);
+
+    public async Task SaveChangesAsync() => await database.SaveChangesAsync();
+
+    public async Task RemoveAsync(Filament filament)
+    {
+        database.Filaments.Remove(filament);
+        await database.SaveChangesAsync();
+    }
 }
