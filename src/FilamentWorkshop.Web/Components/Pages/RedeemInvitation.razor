@@ -50,6 +50,9 @@ else
             <div id="password-hint" class="form-text">Mindestens 10 Zeichen, sonst ist alles erlaubt.</div>
             <ValidationMessage For="() => Input.Password" />
         </div>
+        <p class="form-text">
+            Was die Instanz über dich speichert und wer es sieht, steht im <a href="invitation/@Token/data-notice" data-data-notice>Datenhinweis</a>.
+        </p>
         <button type="submit" class="btn btn-primary">Konto anlegen</button>
     </EditForm>
 }

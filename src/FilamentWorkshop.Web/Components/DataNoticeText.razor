@@ -1,0 +1,83 @@
+@* The data notice: the same text on every instance, which the operator cannot change; only the operator's user name is filled in. *@
+
+<p data-among-friends>
+    Hier steht, was diese Instanz über dich speichert und wer es sehen kann.
+    Das ist ein Hinweis unter Freunden, auf jeder Instanz derselbe, und er ersetzt keine rechtliche Prüfung.
+    Du musst nichts bestätigen.
+</p>
+
+<p data-operator>
+    @if (OperatorUserName is null)
+    {
+        <text>Betreiber dieser Instanz ist noch niemand. Wer diese Einladung einlöst, wird es.</text>
+    }
+    else
+    {
+        <text>Betreiber dieser Instanz ist <strong>@OperatorUserName</strong>.</text>
+    }
+</p>
+
+<section data-stored>
+    <h2 class="h5">Was gespeichert wird</h2>
+    <ul>
+        <li>Dein Konto: E-Mail-Adresse und Nutzername, dazu dein Passwort, nicht im Klartext, sondern nur in einer Form, mit der sich prüfen lässt, ob du es richtig eingibst.</li>
+        <li>Deine Filamente mit allen Angaben, die du einträgst, auch der Notiz.</li>
+        <li>Welche Freunde du aus deiner Freigabe herausgenommen hast.</li>
+        <li>Deine Anfragen und die an dich, mit Menge, Nachricht, Antwort und dem Kennzeichen, ob du sie seit der letzten Änderung geöffnet hast. Löschst du eine abgeschlossene Anfrage aus deiner Liste, bleibt sie in der Liste der Gegenseite, bis die sie ebenfalls löscht.</li>
+        <li>Je Gerät, auf dem du angemeldet bist, ein Cookie für die Sitzung; es endet nach etwa 90 Tagen ohne Nutzung.</li>
+    </ul>
+    <p>
+        Das Protokoll der Instanz enthält keine E-Mail-Adressen und keine Inhalte, bei Ereignissen wie einer Anmeldung nur den Nutzernamen oder eine interne Kennung.
+        Die Anwendung selbst schreibt nicht mit, von welcher IP-Adresse jemand zugreift; was ein vorgeschalteter Proxy des Betreibers festhält, liegt bei ihm. Sie verschickt keine E-Mails, und beim Suchen im Katalog fragt sie niemanden außerhalb.
+    </p>
+</section>
+
+<section data-who-sees>
+    <h2 class="h5">Wer was sieht</h2>
+    <ul>
+        <li>Alle im Kreis sehen deinen Nutzernamen.</li>
+        <li>Deine E-Mail-Adresse sehen nur du und der Betreiber.</li>
+        <li>Deine Freunde sehen deine Filamente mit allen Angaben, auch der Notiz, außer denen, die du verborgen hast, und denen mit 0 g Restmenge. Wen du aus deiner Freigabe herausnimmst, der sieht keines davon.</li>
+        <li>Ob eines deiner Filamente verliehen ist, sehen deine Freunde, an wen, sehen sie nicht.</li>
+        <li>Eine Anfrage sehen nur der Anfragende und der Besitzer.</li>
+        <li>Der Betreiber sieht in der Anwendung die Liste der Konten mit Nutzername und E-Mail-Adresse, von deinem Bestand aber nicht mehr als jeder andere Freund.</li>
+    </ul>
+</section>
+
+<section data-operator-access>
+    <h2 class="h5">Was der Betreiber technisch lesen kann</h2>
+    <p>
+        Die Datenbank liegt unverschlüsselt auf dem Rechner, auf dem die Instanz läuft.
+        Der Betreiber kann sie dort technisch lesen, mit allem, was oben steht, auch deinen Notizen, Nachrichten und verborgenen Filamenten.
+        Dein Passwort steht dort nicht im Klartext; ein kurzes oder anderswo benutztes ließe sich daraus aber mit Aufwand erraten.
+    </p>
+</section>
+
+<section data-backups>
+    <h2 class="h5">Sicherungen</h2>
+    <p>
+        Die Instanz legt täglich und vor jeder Umstellung der Datenbank eine Sicherung ab und behält nur die letzten, in der Regel sieben.
+        Die Instanz lädt die Sicherungen nirgends hoch; wo sie sonst noch liegen, entscheidet der Betreiber.
+        Löschst du dein Konto, sind dein Bestand, deine Push-Abonnements und dein Konto sofort aus der Instanz gelöscht. Abgeschlossene Anfragen bleiben bei der Gegenseite, ohne deine Nachricht und mit „gelöschter Nutzer“ statt deines Nutzernamens. In den Sicherungen von vorher bleibt alles, bis neuere sie nach und nach ersetzt haben.
+    </p>
+</section>
+
+<section data-push>
+    <h2 class="h5">Push</h2>
+    <p>
+        Push ist aus, bis du es auf einem Gerät selbst einschaltest.
+        Dann hinterlegt die Instanz für dieses Gerät ein Abonnement, eine Adresse beim Push-Dienst des Browserherstellers, über die sie dein Gerät erreicht.
+        Die Push-Dienste der Browserhersteller sehen, wann ein Push an dein Gerät geht und ob er ankommt, aber nicht seinen Inhalt.
+        Löschst du dein Konto, werden auch seine Abonnements gelöscht.
+    </p>
+</section>
+
+<p class="text-secondary small">
+    Wer die Anwendung anders als in einem Kreis von Freunden betreibt, klärt selbst, was dafür rechtlich gilt.
+</p>
+
+@code {
+    /// <summary>The user name of the operator; null while no account exists.</summary>
+    [Parameter]
+    public string? OperatorUserName { get; set; }
+}

@@ -19,8 +19,12 @@
 </p>
 
 <nav class="list-group mb-3" aria-label="Einstellungen">
+    <a href="sharing" class="list-group-item list-group-item-action" data-sharing>Freigabe</a>
     <a href="account" class="list-group-item list-group-item-action" data-own-account>Konto</a>
+    @* A plain download, not a page of the app. *@
+    <a href="@InventoryExport.Path.TrimStart('/')" class="list-group-item list-group-item-action" download data-export>Bestand als CSV exportieren</a>
     <a href="catalog" class="list-group-item list-group-item-action" data-catalog>Katalog</a>
+    <a href="data-notice" class="list-group-item list-group-item-action" data-data-notice>Datenhinweis</a>
 </nav>
 
 @if (isOperator)
@@ -29,6 +33,7 @@
         <a href="operator/invitations" class="list-group-item list-group-item-action">Einladungen</a>
         <a href="operator/accounts" class="list-group-item list-group-item-action">Konten</a>
     </nav>
+    <p class="text-secondary small" data-version>Version @RunningVersion.Value</p>
 }
 
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync" data-sign-out>

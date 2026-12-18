@@ -1,0 +1,63 @@
+# Deployment of a Filament Workshop instance. Settings go into .env next to this file (see .env.example);
+# the operating guide is docs/betrieb.md.
+name: filament-workshop
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    # The major tag follows every release without breaking changes; a new major version is a deliberate step.
+    image: ghcr.io/zattor/filament-workshop:1
+    restart: unless-stopped
+    environment:
+      PublicUrl: ${PUBLIC_URL:?Set PUBLIC_URL in .env to the public address of the instance}
+      TimeZone: ${TIME_ZONE:-Europe/Berlin}
+      BackupCount: ${BACKUP_COUNT:-7}
+      BackupDirectory: /backup-target/backups
+    volumes:
+      # Database, keys for the session cookies and, by default, the backups: everything the instance keeps.
+      - data:/data
+      # Where backups go: without BACKUP_HOST_DIRECTORY the data volume again (so /data/backups),
+      # otherwise the subdirectory backups of that directory on the host.
+      - ${BACKUP_HOST_DIRECTORY:-data}:/backup-target
+    healthcheck:
+      test: ["CMD", "dotnet", "FilamentWorkshop.Web.dll", "health-check"]
+      interval: 30s
+      timeout: 10s
+      start_period: 2m
+      retries: 3
+    logging: *logging
+
+  # Ends HTTPS and fetches the certificates itself. Leave it out with `docker compose up -d app`
+  # if another proxy or a tunnel already sits in front (see docs/betrieb.md).
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      # Caddy's certificates; without them every restart would ask for new ones.
+      - caddy:/data
+    logging: *logging
+
+configs:
+  caddyfile:
+    content: |
+      ${DOMAIN:?Set DOMAIN in .env to the domain Caddy fetches a certificate for} {
+        reverse_proxy app:8080
+      }
+
+volumes:
+  data:
+  caddy:

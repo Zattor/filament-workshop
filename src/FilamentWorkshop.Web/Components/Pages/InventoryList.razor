@@ -1,6 +1,7 @@
 @page "/inventory"
 @page "/inventory/{Id:guid}"
 @inject InventoryService Inventory
+@inject RequestService Requests
 @inject NavigationManager Navigation
 
 <PageTitle>Bestand</PageTitle>
@@ -64,6 +65,14 @@ else
                         {
                             <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
                         }
+                        @if (filament.IsHidden)
+                        {
+                            <span class="badge text-bg-dark ms-1" data-hidden>verborgen</span>
+                        }
+                        @if (lentTo.TryGetValue(filament.Id, out var requester))
+                        {
+                            <span class="badge text-bg-info ms-1" data-lent>@($"verliehen an {requester}")</span>
+                        }
                     </div>
                     <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@filament.RemainingPercent" aria-valuemin="0" aria-valuemax="100">
                         <div class="progress-bar" style="width: @filament.RemainingPercent%"></div>
@@ -83,6 +92,9 @@ else
 @code {
     private InventoryView inventory = default!;
     private IReadOnlyList<Filament> filaments = [];
+
+    /// <summary>The filaments shown that are lent, each with the user name of whom it is lent to.</summary>
+    private IReadOnlyDictionary<Guid, string> lentTo = new Dictionary<Guid, string>();
 
     /// <summary>The material the list is narrowed to.</summary>
     [SupplyParameterFromQuery]
@@ -118,6 +130,7 @@ else
 
         inventory = await Inventory.GetInventoryAsync(owner, Material);
         filaments = inventory.Filaments;
+        lentTo = await Requests.LentToAsync(owner, [.. filaments.Select(filament => filament.Id)]);
     }
 
     private static string ChipClass(bool chosen) =>

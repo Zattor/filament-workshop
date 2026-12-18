@@ -41,7 +41,7 @@ public class InventoryTests
         var form = await browser.GetAsync("/inventory/new/details");
 
         Assert.Equal(
-            ["Hersteller", "Material", "Produktbezeichnung (freiwillig)", "Farbname", "Durchmesser (freiwillig)", "Nenngewicht in g", "Anzahl", "ungeöffnet", "Restmenge in g", "Notiz (freiwillig, für Freunde sichtbar)"],
+            ["Hersteller", "Material", "Produktbezeichnung (freiwillig)", "Farbname", "Durchmesser (freiwillig)", "Nenngewicht in g", "Anzahl", "ungeöffnet", "Restmenge in g", "vor Freunden verbergen", "Notiz (freiwillig, für Freunde sichtbar)"],
             form.Document.QuerySelectorAll("form label[for]").Select(label => label.TextContent.Trim()));
         Assert.Equal("Farbwert", form.Text("form legend"));
         Assert.Equal("1.75", Value(form, "Input.Diameter"));

@@ -41,6 +41,35 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("Invitations");
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Accounts.PasswordReset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("PasswordResets");
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
                 {
                     b.Property<string>("Id")
@@ -73,6 +102,21 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("CatalogVariants");
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Circle.SharingExclusion", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FriendId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("OwnerId", "FriendId");
+
+                    b.HasIndex("FriendId");
+
+                    b.ToTable("SharingExclusions");
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>
                 {
                     b.Property<Guid>("Id")
@@ -92,6 +136,9 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
 
                     b.Property<decimal?>("DiameterMillimeters")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsUnopened")
                         .HasColumnType("INTEGER");
@@ -124,6 +171,79 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("Filaments");
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Requests.Request", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorValue")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FilamentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Grams")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Manufacturer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Material")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RemovedByOwner")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RemovedByRequester")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reply")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("UnreadByOwner")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("UnreadByRequester")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FilamentId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RequesterId", "FilamentId");
+
+                    b.ToTable("Requests");
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Infrastructure.Accounts.AppUser", b =>
@@ -275,6 +395,15 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Accounts.PasswordReset", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
                 {
                     b.OwnsMany("FilamentWorkshop.Core.Catalog.CatalogSize", "Sizes", b1 =>
@@ -306,6 +435,21 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.Navigation("Sizes");
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Circle.SharingExclusion", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FriendId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>
                 {
                     b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
@@ -313,6 +457,14 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Requests.Request", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Core.Inventory.Filament", null)
+                        .WithMany()
+                        .HasForeignKey("FilamentId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

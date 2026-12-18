@@ -29,4 +29,19 @@ public class ArchitectureTests
             result.IsSuccessful,
             "These components use Infrastructure: " + string.Join(", ", result.FailingTypeNames ?? []));
     }
+
+    [Fact]
+    public void Web_knows_Infrastructure_only_where_it_registers_and_starts_the_instance()
+    {
+        string[] registration = ["Program", "FilamentWorkshop.Web.InstanceServices", "FilamentWorkshop.Web.InstanceConfiguration"];
+
+        var result = Types.InAssembly(Web)
+            .ShouldNot().HaveDependencyOn("FilamentWorkshop.Infrastructure")
+            .GetResult();
+
+        // Nested types the compiler makes for lambdas and async methods belong to the type they sit in.
+        var outside = (result.FailingTypeNames ?? [])
+            .Where(name => !registration.Any(allowed => name == allowed || name.StartsWith(allowed + "/") || name.StartsWith(allowed + "+")));
+        Assert.Empty(outside);
+    }
 }

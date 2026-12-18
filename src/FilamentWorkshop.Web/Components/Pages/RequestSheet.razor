@@ -1,0 +1,107 @@
+@inject RequestService Requests
+@inject NavigationManager Navigation
+
+@*
+    The sheet that rises from below when a friend's filament is tapped. Like the sheet in the own
+    inventory it is part of the page at the filament's own address and needs no connection.
+*@
+<a href="@BackPath" class="sheet-backdrop" aria-label="Schließen" data-close></a>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-sheet>
+    <div class="d-flex align-items-start gap-2 mb-2">
+        <span class="color-dot" style="background-color: @Filament.ColorValue"></span>
+        <div class="flex-grow-1">
+            <h2 id="sheet-title" class="h5 mb-0">
+                @Filament.Manufacturer @Filament.Material@(Filament.ProductName is null ? null : $" {Filament.ProductName}")
+            </h2>
+            <div class="text-secondary" data-color-name>@Filament.ColorName</div>
+        </div>
+        <a href="@BackPath" class="btn-close" aria-label="Schließen"></a>
+    </div>
+    <p>@($"{Filament.RemainingGrams:N0} g von {Filament.NominalWeightGrams:N0} g · bei {Owner.UserName}")</p>
+
+    @if (RunningRequestId is { } running)
+    {
+        <p data-running>Du hast dieses Filament schon <a href="@($"requests/{running}")">angefragt</a>.</p>
+    }
+    else
+    {
+        <form method="post" @formname="request" @onsubmit="MakeAsync" novalidate data-request>
+            <AntiforgeryToken />
+            <div class="mb-3">
+                <label for="request-grams" class="form-label">Menge in g (freiwillig)</label>
+                <div class="input-group">
+                    <input id="request-grams" name="Request.Grams" value="@Input.Grams" class="form-control" inputmode="numeric" />
+                    <span class="input-group-text">g</span>
+                </div>
+                @if (gramsRefused)
+                {
+                    <div class="validation-message">Gib die Menge in ganzen Gramm an, mindestens 1, oder lass sie leer.</div>
+                }
+            </div>
+            <div class="mb-3">
+                <label for="request-message" class="form-label">Nachricht (freiwillig)</label>
+                <textarea id="request-message" name="Request.Message" class="form-control" rows="3">@Input.Message</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Anfragen</button>
+        </form>
+    }
+</section>
+
+@code {
+    private bool gramsRefused;
+
+    [Parameter, EditorRequired]
+    public Friend Owner { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public FriendFilament Filament { get; set; } = default!;
+
+    /// <summary>The viewer's running request for this filament, which takes the place of the form.</summary>
+    [Parameter]
+    public Guid? RunningRequestId { get; set; }
+
+    [SupplyParameterFromForm(FormName = "request", Name = "Request")]
+    private RequestInput Input { get; set; } = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private string BackPath => $"circle/{Owner.Id}";
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task MakeAsync()
+    {
+        int? grams = null;
+        if (!string.IsNullOrWhiteSpace(Input.Grams))
+        {
+            grams = GermanNumber.WholeNumber(Input.Grams);
+            if (grams is null)
+            {
+                gramsRefused = true;
+                return;
+            }
+        }
+
+        var result = await Requests.MakeAsync(HttpContext.User.AccountId(), Owner.Id, Filament.Id, grams, Input.Message);
+        switch (result.Outcome)
+        {
+            case MakeRequestOutcome.Made or MakeRequestOutcome.AlreadyRunning:
+                Navigation.NavigateTo($"/requests/{result.RequestId}");
+                break;
+            case MakeRequestOutcome.InvalidAmount:
+                gramsRefused = true;
+                break;
+            case MakeRequestOutcome.NotFound:
+                Navigation.NotFound();
+                break;
+        }
+    }
+
+    private sealed class RequestInput
+    {
+        public string? Grams { get; set; }
+
+        public string? Message { get; set; }
+    }
+}

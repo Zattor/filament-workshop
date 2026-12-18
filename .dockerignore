@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/data/
+.git/
+.github/
+.claude/
+.env
+docs/
+tests/

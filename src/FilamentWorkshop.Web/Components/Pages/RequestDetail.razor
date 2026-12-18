@@ -1,0 +1,379 @@
+@page "/requests/{Id:guid}"
+@inject RequestService Requests
+@inject NavigationManager Navigation
+
+@if (view is null)
+{
+    @* Not a side of this request: the page for "not found" takes its place. *@
+    return;
+}
+
+<PageTitle>Anfrage</PageTitle>
+
+<a href="requests" data-back>Zurück</a>
+
+<h1>Anfrage</h1>
+
+<div class="d-flex align-items-start gap-3 mb-3">
+    <span class="color-dot" style="background-color: @Request.ColorValue" data-color-value></span>
+    <div class="flex-grow-1">
+        <div><strong data-filament-name>@Request.Manufacturer @Request.Material</strong></div>
+        <div class="text-secondary" data-color-name>@Request.ColorName</div>
+    </div>
+    <RequestStateMark State="Request.State" />
+</div>
+
+<dl class="row">
+    <dt class="col-5">@(view.Side == Party.Owner ? "Von" : "An")</dt>
+    <dd class="col-7" data-other>@view.OtherName()</dd>
+    @if (Request.Grams is { } grams)
+    {
+        <dt class="col-5">Menge</dt>
+        <dd class="col-7" data-grams>@($"{grams:N0} g")</dd>
+    }
+</dl>
+
+@if (view.OwnRemainingGrams is { } remaining)
+{
+    <p data-own-remaining>@($"Deine Restmenge: {remaining:N0} g")</p>
+}
+
+@if (Request.Message is not null)
+{
+    <figure class="mb-3">
+        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? $"Nachricht von {view.OtherName()}" : "Deine Nachricht")</figcaption>
+        <blockquote class="mb-0" data-message>@Request.Message</blockquote>
+    </figure>
+}
+
+@if (Request.Reply is not null)
+{
+    <figure class="mb-3">
+        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? "Deine Antwort" : $"Antwort von {view.OtherName()}")</figcaption>
+        <blockquote class="mb-0" data-reply>@Request.Reply</blockquote>
+    </figure>
+}
+
+@if (refusal is not null)
+{
+    <div class="alert alert-warning" data-refused>@refusal</div>
+}
+
+@if (OffersAnswer)
+{
+    @* Accepting reserves nothing and leaves the remaining amount as it is. *@
+    <form method="post" @formname="answer" @onsubmit="AnswerAsync" class="border-top pt-3" data-answer>
+        <AntiforgeryToken />
+        <label for="answer-reply" class="form-label">Antwort (freiwillig)</label>
+        <textarea id="answer-reply" name="Answer.Reply" class="form-control mb-2" rows="2">@Answer.Reply</textarea>
+        <div class="d-flex gap-2">
+            <button type="submit" name="Answer.Action" value="@Accept" class="btn btn-primary">Annehmen</button>
+            <button type="submit" name="Answer.Action" value="@Decline" class="btn btn-outline-danger">Ablehnen</button>
+        </div>
+    </form>
+}
+@if (OffersHandOver || OffersGiveAway)
+{
+    @* Handing over, giving part and giving the whole filament stand side by side, alike. *@
+    <div class="d-flex flex-wrap gap-2 border-top pt-3 mb-3" data-give-actions>
+        @if (OffersHandOver)
+        {
+            @* Handing over lends the filament; it stays in the owner's inventory. *@
+            <form method="post" @formname="hand-over" @onsubmit="HandOverAsync" data-hand-over>
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-primary">Übergeben</button>
+            </form>
+        }
+        @if (OffersGiveAway)
+        {
+            <a href="@($"requests/{Id}?give={GivePartQuery}")" class="btn btn-primary" data-give-part>Teilmenge abgeben</a>
+        }
+        @if (OffersGiveWhole)
+        {
+            <form method="post" @formname="give-whole" @onsubmit="GiveWholeAsync" data-give-whole>
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-primary">Ganzes Filament verschenken</button>
+            </form>
+        }
+    </div>
+}
+@if (view.CanHandOver && view.IsFilamentLentElsewhere)
+{
+    <p data-lent-hint>@LentHint</p>
+}
+@if (OffersGivePart)
+{
+    <form method="post" @formname="give-part" @onsubmit="GivePartAsync" novalidate class="mb-3" data-give-part-form>
+        <AntiforgeryToken />
+        <label for="give-grams" class="form-label">Menge in g</label>
+        <div class="input-group">
+            <input id="give-grams" name="GivePart.Grams" value="@GivePart.Grams" class="form-control" inputmode="numeric" />
+            <span class="input-group-text">g</span>
+        </div>
+        @if (giveRefused)
+        {
+            <div class="validation-message">Gib die Menge in ganzen Gramm an, mindestens 1.</div>
+        }
+        <button type="submit" class="btn btn-primary mt-2">Abgeben</button>
+    </form>
+}
+@if (OffersReturn)
+{
+    <form method="post" @formname="return" @onsubmit="ReturnAsync" novalidate class="border-top pt-3" data-return>
+        <AntiforgeryToken />
+        <label for="return-grams" class="form-label">verbraucht in g</label>
+        <div class="input-group">
+            <input id="return-grams" name="Return.Grams" value="@ReturnInput.Grams" class="form-control" inputmode="numeric" required />
+            <button type="submit" class="btn btn-primary">Zurückgegeben</button>
+        </div>
+        @if (returnRefused)
+        {
+            <div class="validation-message">Gib die verbrauchte Menge in ganzen Gramm an, 0 oder mehr.</div>
+        }
+    </form>
+}
+@if (OffersDecline)
+{
+    <form method="post" @formname="decline" @onsubmit="DeclineAsync" class="border-top pt-3" data-decline>
+        <AntiforgeryToken />
+        <label for="decline-reply" class="form-label">Antwort (freiwillig)</label>
+        <textarea id="decline-reply" name="Decline.Reply" class="form-control mb-2" rows="2">@DeclineInput.Reply</textarea>
+        <button type="submit" class="btn btn-outline-danger">Ablehnen</button>
+    </form>
+}
+
+@if (OffersWithdraw)
+{
+    <form method="post" @formname="withdraw" @onsubmit="WithdrawAsync" class="border-top pt-3" data-withdraw>
+        <AntiforgeryToken />
+        <button type="submit" class="btn btn-outline-danger">Zurückziehen</button>
+    </form>
+}
+
+@if (OffersRemove)
+{
+    @* Only from the user's own list; the other side keeps the request. *@
+    <form method="post" @formname="remove" @onsubmit="RemoveAsync" class="border-top pt-3" data-remove>
+        <AntiforgeryToken />
+        <button type="submit" class="btn btn-outline-secondary">Aus meiner Liste löschen</button>
+    </form>
+}
+
+@code {
+    private const string Accept = "accept";
+    private const string Decline = "decline";
+
+    private const string NoLongerPossible = "Das geht bei dieser Anfrage nicht mehr.";
+
+    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder ganz verschenken kannst du es erst, wenn es zurück ist.";
+
+    /// <summary>The value of <see cref="Give"/> once "Teilmenge abgeben" is tapped.</summary>
+    private const string GivePartQuery = "part";
+
+    private RequestView? view;
+
+    /// <summary>Why the change just sent was refused; null if none was.</summary>
+    private string? refusal;
+
+    private bool returnRefused;
+    private bool giveRefused;
+
+    /// <summary>
+    /// While a form of the user's own side is being received, every form of that side is there to take it,
+    /// even one the state no longer offers: one sent from a page that has gone stale meanwhile then reaches
+    /// the table of transitions and is refused with a sentence, not just as a form the page does not know.
+    /// </summary>
+    private bool receiving;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "answer")]
+    private ReplyInput Answer { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "decline", Name = "Decline")]
+    private ReplyInput DeclineInput { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "return", Name = "Return")]
+    private AmountInput ReturnInput { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "give-part", Name = "GivePart")]
+    private AmountInput GivePart { get; set; } = default!;
+
+    /// <summary>Which way of giving away was tapped; only giving part asks for more, the amount.</summary>
+    [SupplyParameterFromQuery(Name = "give")]
+    private string? Give { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private Request Request => view!.Request;
+
+    private bool OffersAnswer => view!.CanAccept || ReceivingFrom(Party.Owner);
+
+    /// <summary>Declining on its own, once accepting is no longer offered.</summary>
+    private bool OffersDecline => (view!.CanDecline && !view.CanAccept) || ReceivingFrom(Party.Owner);
+
+    private bool OffersHandOver => (view!.CanHandOver && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
+
+    /// <summary>Giving part of the filament away goes even while it is lent for another request.</summary>
+    private bool OffersGiveAway => view!.CanGiveAway || ReceivingFrom(Party.Owner);
+
+    /// <summary>Giving the whole filament away, like handing it over, waits while it is lent for another request.</summary>
+    private bool OffersGiveWhole => (view!.CanGiveAway && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
+
+    /// <summary>The amount to give, once "Teilmenge abgeben" was tapped.</summary>
+    private bool OffersGivePart => (view!.CanGiveAway && Give == GivePartQuery) || ReceivingFrom(Party.Owner) || giveRefused;
+
+    private bool OffersReturn => view!.CanReturn || ReceivingFrom(Party.Owner);
+
+    private bool OffersWithdraw => view!.CanWithdraw || ReceivingFrom(Party.Requester);
+
+    /// <summary>Either side deletes a closed request from its own list.</summary>
+    private bool OffersRemove => view!.CanRemove || receiving;
+
+    private bool ReceivingFrom(Party side) => receiving && view!.Side == side;
+
+    private Guid UserId => HttpContext.User.AccountId();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Answer ??= new();
+        DeclineInput ??= new();
+        ReturnInput ??= new();
+        receiving = HttpMethods.IsPost(HttpContext.Request.Method);
+        view = await Requests.OpenAsync(UserId, Id);
+        if (view is null)
+        {
+            // Somebody else's request, or none at all.
+            Navigation.NotFound();
+            return;
+        }
+
+        // Filled in with the amount asked for, until the owner states another.
+        GivePart ??= new() { Grams = view.Request.Grams?.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+    }
+
+    private async Task AnswerAsync()
+    {
+        switch (Answer.Action)
+        {
+            case Accept:
+                ShowOutcome(await Requests.AcceptAsync(UserId, Id, Answer.Reply));
+                break;
+            case Decline:
+                ShowOutcome(await Requests.DeclineAsync(UserId, Id, Answer.Reply));
+                break;
+            default:
+                receiving = false;
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                break;
+        }
+    }
+
+    private async Task DeclineAsync() => ShowOutcome(await Requests.DeclineAsync(UserId, Id, DeclineInput.Reply));
+
+    private async Task WithdrawAsync() => ShowOutcome(await Requests.WithdrawAsync(UserId, Id));
+
+    private async Task RemoveAsync()
+    {
+        receiving = false;
+        switch (await Requests.RemoveFromListAsync(UserId, Id))
+        {
+            case RemoveOutcome.Removed:
+                Navigation.NavigateTo("/requests");
+                break;
+            case RemoveOutcome.StillRunning:
+                refusal = NoLongerPossible;
+                HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+                break;
+            case RemoveOutcome.NotFound:
+                Navigation.NotFound();
+                break;
+        }
+    }
+
+    private async Task HandOverAsync() => ShowOutcome(await Requests.HandOverAsync(UserId, Id));
+
+    /// <summary>Takes the filament back; if nothing is left of it, the inventory asks whether to delete it.</summary>
+    private async Task ReturnAsync()
+    {
+        if (GermanNumber.WholeNumber(ReturnInput.Grams) is not { } grams || grams < 0)
+        {
+            ShowOutcome(TransitionOutcome.InvalidAmount);
+            return;
+        }
+
+        var result = await Requests.ReturnAsync(UserId, Id, grams);
+        if (result.UsedUpFilamentId is { } usedUp)
+        {
+            receiving = false;
+            Navigation.NavigateTo($"/inventory/{usedUp}?ask={FilamentSheet.UsedUp}");
+            return;
+        }
+
+        ShowOutcome(result.Outcome);
+    }
+
+    /// <summary>Gives part of the filament; if nothing is left of it, the inventory asks whether to delete it.</summary>
+    private async Task GivePartAsync()
+    {
+        if (GermanNumber.WholeNumber(GivePart.Grams) is not { } grams || grams < 1)
+        {
+            receiving = false;
+            giveRefused = true;
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        var result = await Requests.GivePartAsync(UserId, Id, grams);
+        if (result.UsedUpFilamentId is { } usedUp)
+        {
+            receiving = false;
+            Navigation.NavigateTo($"/inventory/{usedUp}?ask={FilamentSheet.UsedUp}");
+            return;
+        }
+
+        ShowOutcome(result.Outcome);
+    }
+
+    private async Task GiveWholeAsync() => ShowOutcome(await Requests.GiveWholeAsync(UserId, Id));
+
+    /// <summary>Shows the request anew after a change; a refused one says so and stays as it was.</summary>
+    private void ShowOutcome(TransitionOutcome outcome)
+    {
+        receiving = false;
+        switch (outcome)
+        {
+            case TransitionOutcome.Done:
+                Navigation.NavigateTo($"/requests/{Id}");
+                break;
+            case TransitionOutcome.NotAllowed:
+                refusal = NoLongerPossible;
+                HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+                break;
+            case TransitionOutcome.FilamentLent:
+                refusal = LentHint;
+                HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+                break;
+            case TransitionOutcome.InvalidAmount:
+                returnRefused = true;
+                break;
+            case TransitionOutcome.NotFound:
+                Navigation.NotFound();
+                break;
+        }
+    }
+
+    private sealed class AmountInput
+    {
+        public string? Grams { get; set; }
+    }
+
+    private sealed class ReplyInput
+    {
+        public string? Action { get; set; }
+
+        public string? Reply { get; set; }
+    }
+}

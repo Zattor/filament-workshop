@@ -46,3 +46,15 @@ public enum SignInResult
     /// <summary>Too many failed attempts; the account accepts no sign-in for a while.</summary>
     LockedOut,
 }
+
+/// <summary>The outcome of deleting an account.</summary>
+public enum AccountDeletion
+{
+    Deleted,
+
+    /// <summary>There is no such account (any more).</summary>
+    NotFound,
+
+    /// <summary>The operator cannot delete their own account while they are operator; the role is handed on by a command first.</summary>
+    IsOperator,
+}
