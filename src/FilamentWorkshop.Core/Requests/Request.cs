@@ -94,6 +94,12 @@ public enum RequestState
 
     /// <summary>zurückgezogen</summary>
     Withdrawn,
+
+    /// <summary>übergeben: the filament is lent (verliehen) to the requester until it is back.</summary>
+    HandedOver,
+
+    /// <summary>zurückgegeben: the lent filament is back with its owner.</summary>
+    Returned,
 }
 
 /// <summary>Who takes part in a request, and so who may move it on.</summary>
@@ -106,5 +112,5 @@ public enum Party
 public static class RequestStates
 {
     /// <summary>Still running: a requester has at most one such request per filament.</summary>
-    public static bool IsRunning(this RequestState state) => state is RequestState.Open or RequestState.Accepted;
+    public static bool IsRunning(this RequestState state) => state is RequestState.Open or RequestState.Accepted or RequestState.HandedOver;
 }
