@@ -102,6 +102,21 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("CatalogVariants");
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Circle.SharingExclusion", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FriendId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("OwnerId", "FriendId");
+
+                    b.HasIndex("FriendId");
+
+                    b.ToTable("SharingExclusions");
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>
                 {
                     b.Property<Guid>("Id")
@@ -345,6 +360,21 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Sizes");
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Circle.SharingExclusion", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FriendId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>

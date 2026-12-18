@@ -88,6 +88,29 @@ public class CircleSearchTests
     }
 
     [Fact]
+    public async Task Someone_taken_out_finds_nothing_of_the_owner_until_taken_back_in()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        var carla = await instance.SignUpAsync(TestUser.Named("carla"));
+        await AddSomeFilamentAsync(anna, ("Input.Manufacturer", "Annas"));
+        await AddSomeFilamentAsync(ben, ("Input.Manufacturer", "Bens"));
+        await AddSomeFilamentAsync(carla, ("Input.Manufacturer", "Carlas"));
+
+        await SwitchSharingAsync(ben, "carla");
+
+        Assert.Equal(["Annas · anna"], await SearchAsync(carla, "pla"));
+        Assert.Empty(await SearchAsync(carla, "bens"));
+        Assert.Equal(["Bens · ben"], await SearchAsync(anna, "bens"));
+        Assert.Equal(["Annas · anna", "Carlas · carla"], await SearchAsync(ben, "pla"));
+
+        await SwitchSharingAsync(ben, "carla");
+
+        Assert.Equal(["Annas · anna", "Bens · ben"], await SearchAsync(carla, "pla"));
+    }
+
+    [Fact]
     public async Task A_search_without_hits_says_so()
     {
         await using var instance = TestInstance.Start();
@@ -112,6 +135,16 @@ public class CircleSearchTests
 
         Assert.Single(Friends(circle));
         Assert.Null(circle.Document.QuerySelector("[data-no-hits]"));
+    }
+
+    /// <summary>Turns the switch of the friend on the page of the own sharing.</summary>
+    private static async Task SwitchSharingAsync(Browser browser, string userName)
+    {
+        var page = await browser.GetAsync("/sharing");
+        var button = page.Document.QuerySelectorAll("[data-sharing-friend]")
+            .Single(friend => friend.QuerySelector("[data-user-name]")?.TextContent.Trim() == userName)
+            .QuerySelector("button[role=switch]")!;
+        await browser.SubmitFormAsync(page, "form[data-sharing]", (button.GetAttribute("name")!, button.GetAttribute("value")!));
     }
 
     /// <returns>Each hit as "manufacturer · owner".</returns>
