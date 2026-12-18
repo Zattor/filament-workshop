@@ -27,6 +27,14 @@ public static class InstanceConfiguration
     public static TimeZoneInfo TimeZone(IConfiguration configuration) =>
         TimeZoneInfo.FindSystemTimeZoneById(configuration["TimeZone"] ?? "Europe/Berlin");
 
+    /// <summary>
+    /// Absolute path of the catalogue snapshot. It ships with the application, and the catalogue is never fetched from third parties.
+    /// </summary>
+    public static string CatalogSnapshot(IConfiguration configuration) =>
+        Path.GetFullPath(
+            configuration["CatalogSnapshot"] ?? Path.Combine("Catalog", "open-filament-database.json.gz"),
+            AppContext.BaseDirectory);
+
     /// <summary>Where backups go (a relative directory counts from the data directory) and how many are kept.</summary>
     public static BackupSettings Backups(IConfiguration configuration, string dataDirectory)
     {

@@ -2,6 +2,7 @@ using System.Net;
 using AngleSharp.Dom;
 using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Tests.Support;
+using static FilamentWorkshop.Tests.Support.RequestSteps;
 
 namespace FilamentWorkshop.Tests;
 
@@ -10,7 +11,7 @@ namespace FilamentWorkshop.Tests;
 /// </summary>
 public class LendingTests
 {
-    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder abgeben kannst du es erst, wenn es zurück ist.";
+    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder ganz verschenken kannst du es erst, wenn es zurück ist.";
 
     [Fact]
     public async Task Handing_over_an_accepted_request_lends_the_filament_which_stays_in_the_owners_inventory()
@@ -75,6 +76,8 @@ public class LendingTests
         Assert.Equal("angenommen", lent.Text("[data-state]"));
         Assert.Null(lent.Document.QuerySelector("form[data-hand-over]"));
         Assert.Equal(LentHint, lent.Text("[data-lent-hint]"));
+        Assert.Null(lent.Document.QuerySelector("form[data-give-whole]"));
+        Assert.NotNull(lent.Document.QuerySelector("[data-give-part]"));
         Assert.NotNull(lent.Document.QuerySelector("form[data-decline]"));
 
         var second = await ben.SubmitFormAsync(staleForCarla, "form[data-hand-over]");
@@ -250,49 +253,5 @@ public class LendingTests
     private static async Task<Page> AcceptAsync(Browser owner, string from, string? manufacturer = null) =>
         await owner.SubmitFormAsync(await OpenIncomingAsync(owner, from, manufacturer), "form[data-answer]", ("Answer.Action", "accept"));
 
-    private static string? UnreadCount(Page page) => page.Text("nav[data-tabs] [data-unread-count]");
-
     private static string FilamentIdOf(IElement row) => row.GetAttribute("href")!.Split('/').Last();
-
-    private static async Task<Page> RequestAsync(Browser browser, string owner, params (string Name, string Value)[] fields) =>
-        await RequestAsync(browser, owner, 0, fields);
-
-    private static async Task<Page> RequestAsync(Browser browser, string owner, int filament, params (string Name, string Value)[] fields)
-    {
-        var inventory = await OpenFriendAsync(browser, owner);
-        var sheet = await browser.GetAsync("/" + Rows(inventory)[filament].GetAttribute("href"));
-        return await browser.SubmitFormAsync(sheet, "form[data-request]", fields);
-    }
-
-    private static async Task<Page> OpenIncomingAsync(Browser browser, string from, string? manufacturer = null)
-    {
-        var row = RequestRows(await browser.GetAsync("/requests"), "[data-to-you]")
-            .First(row => Text(row, "[data-other]") == from && (manufacturer is null || Text(row, "[data-filament-name]")!.StartsWith(manufacturer + " ", StringComparison.Ordinal)));
-        return await browser.GetAsync("/" + row.GetAttribute("href"));
-    }
-
-    private static async Task<Page> OpenFriendAsync(Browser browser, string userName)
-    {
-        var friend = (await browser.GetAsync("/circle")).Document.QuerySelectorAll("a[data-friend]")
-            .Single(link => link.TextContent.Trim() == userName);
-        return await browser.GetAsync("/" + friend.GetAttribute("href"));
-    }
-
-    private static IElement[] Rows(Page page) => [.. page.Document.QuerySelectorAll("[data-filament]")];
-
-    private static IElement[] RequestRows(Page page, string section) =>
-        [.. page.Document.QuerySelectorAll(section).SelectMany(found => found.QuerySelectorAll("[data-request]"))];
-
-    private static string? Text(IElement element, string selector) => element.QuerySelector(selector)?.TextContent.Trim();
-
-    private static async Task<Page> AddSomeFilamentAsync(Browser browser, params (string Name, string Value)[] fields) =>
-        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new/details"), "form",
-        [
-            .. new[]
-            {
-                ("Input.Manufacturer", "Prusament"), ("Input.Material", "PLA"),
-                ("Input.ColorName", "Schwarz"), ("Input.Color", "#1a1a1a"),
-            }.Where(given => fields.All(field => field.Name != given.Item1)),
-            .. fields,
-        ]);
 }

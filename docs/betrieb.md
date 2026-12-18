@@ -85,6 +85,8 @@ Die Instanz sichert sich selbst, ohne Cron oder Skript:
 - vor jeder Umstellung der Datenbank beim Start einer neuen Version,
 - und sofort, wenn du es mit dem Befehl `backup` verlangst (siehe [Betreiberbefehle](#betreiberbefehle)).
 
+Nach dem Start und nach jeder täglichen Sicherung schreibt die Instanz ins Protokoll, wann die nächste tägliche Sicherung fällig ist (in UTC).
+
 Eine Sicherung ist eine vollständige, in sich stimmige Kopie der Datenbank, aufgenommen im laufenden Betrieb. Sie heißt nach dem Zeitpunkt (UTC) und dem Anlass, zum Beispiel `filament-20260615T100000Z-daily.db` (täglich), `…-before-migration.db` (vor einer Umstellung) oder `…-manual.db` (per Befehl). Alle zählen zur selben Aufbewahrung: Die Instanz behält die letzten `BACKUP_COUNT` (Vorgabe 7) und löscht ältere.
 
 Die Instanz lädt Sicherungen nirgends hoch. Liegen sie nur im Volume, gehen sie mit der Platte verloren. Kopiere sie deshalb regelmäßig woandershin oder lege sie auf ein eigenes Verzeichnis.

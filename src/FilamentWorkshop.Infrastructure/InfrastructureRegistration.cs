@@ -3,6 +3,7 @@ using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Core.Inventory;
+using FilamentWorkshop.Core.Operation;
 using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Infrastructure.Accounts;
 using FilamentWorkshop.Infrastructure.Backups;
@@ -23,7 +24,7 @@ namespace FilamentWorkshop.Infrastructure;
 /// <summary>The only place where Web touches Infrastructure: registration and startup.</summary>
 public static class InfrastructureRegistration
 {
-    public const string DatabaseFileName = "filament.db";
+    private const string DatabaseFileName = "filament.db";
 
     /// <summary>A device stays signed in this long without being used; every use starts the time anew.</summary>
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(90);
@@ -85,19 +86,10 @@ public static class InfrastructureRegistration
         services.AddSingleton<ICatalogSource>(new OpenFilamentDatabaseSnapshot(catalogSnapshot));
 
         services.AddSingleton(provider => new DatabaseBackups(DatabasePath(dataDirectory), backups, provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IInstanceDatabase, InstanceDatabase>();
         services.AddHostedService<DailyBackup>();
 
         return services;
-    }
-
-    /// <summary>
-    /// Backs the database up at once, for the operator's command. The running instance need not be stopped for it.
-    /// </summary>
-    /// <returns>The path of the new backup, or null if there is no database to back up yet.</returns>
-    public static string? BackUpNow(string dataDirectory, BackupSettings backups, TimeProvider time)
-    {
-        var database = DatabasePath(dataDirectory);
-        return File.Exists(database) ? new DatabaseBackups(database, backups, time).Create(BackupKind.Manual) : null;
     }
 
     private static string DatabasePath(string dataDirectory) => Path.Combine(dataDirectory, DatabaseFileName);

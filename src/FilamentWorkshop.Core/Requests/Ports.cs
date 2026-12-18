@@ -20,7 +20,7 @@ public interface IRequestRepository
     /// Every request the user takes part in, on either side, those they deleted from their own list included;
     /// changes to them are kept by <see cref="SaveChangesAsync"/>.
     /// </summary>
-    Task<IReadOnlyList<Request>> ListEveryInvolvingAsync(Guid userId);
+    Task<IReadOnlyList<Request>> ListInvolvingIncludingRemovedAsync(Guid userId);
 
     /// <summary>Deletes the request for both sides; kept by <see cref="SaveChangesAsync"/>.</summary>
     void Remove(Request request);
@@ -28,8 +28,11 @@ public interface IRequestRepository
     /// <summary>The requests handed over for any of the given filaments: at most one per filament, which is lent for it.</summary>
     Task<IReadOnlyList<Request>> ListHandedOverAsync(IReadOnlyCollection<Guid> filamentIds);
 
-    /// <summary>Every request the user takes part in, on either side, the last changed first.</summary>
-    Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId);
+    /// <summary>
+    /// The requests on the user's own list: those they take part in, on either side, without those they deleted from it;
+    /// the last changed first, and only for reading.
+    /// </summary>
+    Task<IReadOnlyList<Request>> ListOnOwnListAsync(Guid userId);
 
     /// <summary>
     /// How many requests the user takes part in are unread for their side, leaving out the given one

@@ -1,6 +1,7 @@
 using System.Net;
 using AngleSharp.Dom;
 using FilamentWorkshop.Tests.Support;
+using static FilamentWorkshop.Tests.Support.RequestSteps;
 
 namespace FilamentWorkshop.Tests;
 
@@ -436,54 +437,4 @@ public class RequestTests
     private static string Token(Page page) =>
         page.Document.QuerySelector("input[name=__RequestVerificationToken]")?.GetAttribute("value")
         ?? throw new InvalidOperationException($"No antiforgery token on {page.Url}.");
-
-    /// <summary>Opens the sheet of a friend's filament, fills it in and sends it; returns the page it leads to.</summary>
-    private static async Task<Page> RequestAsync(Browser browser, string owner, params (string Name, string Value)[] fields) =>
-        await RequestAsync(browser, owner, 0, fields);
-
-    private static async Task<Page> RequestAsync(Browser browser, string owner, int filament, params (string Name, string Value)[] fields)
-    {
-        var inventory = await OpenFriendAsync(browser, owner);
-        var sheet = await browser.GetAsync("/" + Rows(inventory)[filament].GetAttribute("href"));
-        return await browser.SubmitFormAsync(sheet, "form[data-request]", fields);
-    }
-
-    /// <summary>The detail page of the request to this user from the given friend, about the filament of that manufacturer if given.</summary>
-    private static async Task<Page> OpenIncomingAsync(Browser browser, string from = "anna", string? manufacturer = null)
-    {
-        var row = RequestRows(await browser.GetAsync("/requests"), "[data-to-you]")
-            .First(row => Text(row, "[data-other]") == from && (manufacturer is null || Text(row, "[data-filament-name]")!.StartsWith(manufacturer + " ", StringComparison.Ordinal)));
-        return await browser.GetAsync("/" + row.GetAttribute("href"));
-    }
-
-    private static async Task<Page> OpenOutgoingAsync(Browser browser)
-    {
-        var row = RequestRows(await browser.GetAsync("/requests"), "[data-from-you]").First();
-        return await browser.GetAsync("/" + row.GetAttribute("href"));
-    }
-
-    private static async Task<Page> OpenFriendAsync(Browser browser, string userName)
-    {
-        var friend = (await browser.GetAsync("/circle")).Document.QuerySelectorAll("a[data-friend]")
-            .Single(link => link.TextContent.Trim() == userName);
-        return await browser.GetAsync("/" + friend.GetAttribute("href"));
-    }
-
-    private static IElement[] Rows(Page page) => [.. page.Document.QuerySelectorAll("[data-filament]")];
-
-    private static IElement[] RequestRows(Page page, string section) =>
-        [.. page.Document.QuerySelectorAll(section).SelectMany(found => found.QuerySelectorAll("[data-request]"))];
-
-    private static string? Text(IElement element, string selector) => element.QuerySelector(selector)?.TextContent.Trim();
-
-    private static async Task<Page> AddSomeFilamentAsync(Browser browser, params (string Name, string Value)[] fields) =>
-        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new/details"), "form",
-        [
-            .. new[]
-            {
-                ("Input.Manufacturer", "Prusament"), ("Input.Material", "PLA"),
-                ("Input.ColorName", "Schwarz"), ("Input.Color", Black),
-            }.Where(given => fields.All(field => field.Name != given.Item1)),
-            .. fields,
-        ]);
 }
