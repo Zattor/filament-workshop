@@ -6,7 +6,13 @@ using FilamentWorkshop.Core.Requests;
 namespace FilamentWorkshop.Core.Circle;
 
 /// <summary>The circle (Kreis) from the point of view of one user: their friends and what each of them lets them see.</summary>
-public sealed class CircleService(IAccounts accounts, IFilamentRepository filaments, ISharingRepository sharings, IRequestRepository requests)
+public sealed class CircleService(
+    IAccounts accounts,
+    IFilamentRepository filaments,
+    ISharingRepository sharings,
+    IRequestRepository requests,
+    IUnitOfWork unitOfWork,
+    RequestService requestService)
 {
     private static readonly StringComparer ByUserName = StringComparer.Create(CultureInfo.GetCultureInfo("de-DE"), ignoreCase: true);
 
@@ -47,15 +53,23 @@ public sealed class CircleService(IAccounts accounts, IFilamentRepository filame
     }
 
     /// <summary>
-    /// Takes a friend out of the owner's sharing. They get no notice of it.
+    /// Takes a friend out of the owner's sharing. They get no notice of it, other than that their running
+    /// requests to the owner lapse, which names no reason.
     /// Nothing happens if the given one is no friend of the owner.
     /// </summary>
     public async Task ExcludeAsync(Guid ownerId, Guid friendId)
     {
-        if (await IsFriendAsync(ownerId, friendId))
+        if (!await IsFriendAsync(ownerId, friendId))
+        {
+            return;
+        }
+
+        var lapsed = await unitOfWork.InTransactionAsync(async () =>
         {
             await sharings.ExcludeAsync(ownerId, friendId);
-        }
+            return await requestService.LapseBetweenAsync(ownerId, friendId);
+        });
+        await requestService.DeliverAsync(lapsed);
     }
 
     /// <summary>

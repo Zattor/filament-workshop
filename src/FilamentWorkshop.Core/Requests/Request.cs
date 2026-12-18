@@ -51,11 +51,37 @@ public sealed class Request
     /// <summary>Ungelesen for the requester: changed by somebody else since the requester last opened it.</summary>
     public bool UnreadByRequester { get; set; }
 
-    /// <summary>The side the user takes in this request; null if they take none and so may not see it.</summary>
+    /// <summary>The owner has deleted the closed request from their own list; the requester still has it.</summary>
+    public bool RemovedByOwner { get; set; }
+
+    /// <summary>The requester has deleted the closed request from their own list; the owner still has it.</summary>
+    public bool RemovedByRequester { get; set; }
+
+    /// <summary>
+    /// The side the user takes in this request; null if they take none, or have deleted it from their own list,
+    /// and so may not see it.
+    /// </summary>
     public Party? SideOf(Guid userId) =>
-        userId == OwnerId ? Party.Owner
-        : userId == RequesterId ? Party.Requester
+        userId == OwnerId && !RemovedByOwner ? Party.Owner
+        : userId == RequesterId && !RemovedByRequester ? Party.Requester
         : null;
+
+    /// <summary>
+    /// Deletes the request from the given side's own list: it is gone for that side, and no longer unread for it,
+    /// while the other side keeps it as it was.
+    /// </summary>
+    public void RemoveFor(Party side)
+    {
+        MarkUnreadBy(side, false);
+        if (side == Party.Owner)
+        {
+            RemovedByOwner = true;
+        }
+        else
+        {
+            RemovedByRequester = true;
+        }
+    }
 
     /// <summary>Whether the request is unread for the given side.</summary>
     public bool IsUnreadBy(Party side) => side == Party.Owner ? UnreadByOwner : UnreadByRequester;
@@ -95,6 +121,11 @@ public enum RequestState
     /// <summary>zurückgezogen</summary>
     Withdrawn,
 
+    /// <summary>
+    /// hinfällig: ended by the instance once the filament or one of the two was out of reach. It names no reason.
+    /// </summary>
+    Lapsed,
+
     /// <summary>übergeben: the filament is lent (verliehen) to the requester until it is back.</summary>
     HandedOver,
 
@@ -113,4 +144,8 @@ public static class RequestStates
 {
     /// <summary>Still running: a requester has at most one such request per filament.</summary>
     public static bool IsRunning(this RequestState state) => state is RequestState.Open or RequestState.Accepted or RequestState.HandedOver;
+
+    /// <summary>Closed (abgeschlossen): nothing leads out of it, and each side may delete it from its own list.</summary>
+    public static bool IsClosed(this RequestState state) =>
+        state is RequestState.Declined or RequestState.Withdrawn or RequestState.Returned or RequestState.Lapsed;
 }

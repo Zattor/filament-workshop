@@ -136,6 +136,58 @@ public sealed class RequestService(
         TransitionAsync(requesterId, requestId, RequestTransition.Withdraw, _ => { });
 
     /// <summary>
+    /// Deletes a closed request from the user's own list. The other side keeps it and is not told.
+    /// Refused while it is running.
+    /// </summary>
+    public async Task<TransitionOutcome> RemoveFromListAsync(Guid userId, Guid requestId) =>
+        await unitOfWork.InTransactionAsync(async () =>
+        {
+            if (await requests.FindAsync(requestId) is not { } request || request.SideOf(userId) is not { } side)
+            {
+                return TransitionOutcome.NotFound;
+            }
+
+            if (!request.State.IsClosed())
+            {
+                return TransitionOutcome.NotAllowed;
+            }
+
+            request.RemoveFor(side);
+            await requests.SaveChangesAsync();
+            return TransitionOutcome.Done;
+        });
+
+    /// <summary>
+    /// Lets every running request for the filament lapse, as the owner deleting or hiding it brings about.
+    /// It runs within the caller's transaction; the events it returns go to <see cref="DeliverAsync"/> once that is kept.
+    /// </summary>
+    internal async Task<IReadOnlyList<RequestEvent>> LapseForFilamentAsync(Guid filamentId) =>
+        await LapseAsync(await requests.ListRunningForFilamentAsync(filamentId), causedBy: Party.Owner);
+
+    /// <summary>
+    /// Lets every running request of the requester to the owner lapse, as the owner taking them out of the sharing brings about.
+    /// It runs within the caller's transaction; the events it returns go to <see cref="DeliverAsync"/> once that is kept.
+    /// </summary>
+    internal async Task<IReadOnlyList<RequestEvent>> LapseBetweenAsync(Guid ownerId, Guid requesterId) =>
+        await LapseAsync(await requests.ListRunningBetweenAsync(ownerId, requesterId), causedBy: Party.Owner);
+
+    /// <summary>
+    /// The instance ends the requests. They become unread for every side but the one whose doing brought it about.
+    /// </summary>
+    /// <param name="causedBy">The side whose doing brought it about; null if neither's.</param>
+    private async Task<IReadOnlyList<RequestEvent>> LapseAsync(IReadOnlyList<Request> running, Party? causedBy)
+    {
+        var events = new List<RequestEvent>();
+        foreach (var request in running)
+        {
+            events.AddRange(await EnterAsync(request, RequestState.Lapsed, causedBy));
+        }
+
+        await requests.SaveChangesAsync();
+        return events;
+    }
+
+    /// <summary>
     /// Hands the filament of an accepted request over: it is lent to the requester until it is back and stays
     /// in the owner's inventory. Refused while it is lent for another request.
     /// </summary>
@@ -199,8 +251,9 @@ public sealed class RequestService(
         });
 
     /// <summary>
-    /// The one way a request moves on: by a row of the table of transitions, taken by the side that row
+    /// The one way a side moves a request on: by a row of the table of transitions, taken by the side that row
     /// names, with the effect that row has. Refused if the table does not allow it.
+    /// Only the instance moves it on otherwise, when it lets running requests lapse.
     /// </summary>
     /// <param name="effect">
     /// Brings about what the row says, or refuses with an outcome other than <see cref="TransitionOutcome.Done"/>,
@@ -240,14 +293,17 @@ public sealed class RequestService(
     /// that did not bring it about, and the same change is to be reported to each of them for push delivery.
     /// Whatever else every change brings about belongs here too, so that none goes without it.
     /// </summary>
-    /// <param name="by">The side that brought the change about; null for the instance, which leaves it unread for both.</param>
+    /// <param name="by">
+    /// The side that brought the change about; null for the instance on its own, which leaves it unread for both.
+    /// A lapsed request names nobody, even when a side's doing brought it about.
+    /// </param>
     /// <returns>The events to deliver once the change is kept.</returns>
     private async Task<IReadOnlyList<RequestEvent>> EnterAsync(Request request, RequestState state, Party? by)
     {
         request.State = state;
         request.ChangedAt = clock.GetUtcNow();
 
-        var userName = by is { } changer ? (await accounts.FindAsync(request.UserOn(changer)))?.UserName : null;
+        var userName = by is { } changer && state != RequestState.Lapsed ? (await accounts.FindAsync(request.UserOn(changer)))?.UserName : null;
         var events = new List<RequestEvent>();
         foreach (var recipient in new[] { Party.Owner, Party.Requester }.Where(side => side != by))
         {
@@ -260,7 +316,7 @@ public sealed class RequestService(
     }
 
     /// <summary>Hands the events to push delivery, after the change they report is kept.</summary>
-    private async Task DeliverAsync(IReadOnlyList<RequestEvent> events)
+    internal async Task DeliverAsync(IReadOnlyList<RequestEvent> events)
     {
         foreach (var requestEvent in events)
         {

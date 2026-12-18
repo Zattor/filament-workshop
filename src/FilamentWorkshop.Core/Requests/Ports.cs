@@ -10,13 +10,22 @@ public interface IRequestRepository
     /// <summary>The requester's running request for the filament, if there is one.</summary>
     Task<Request?> FindRunningAsync(Guid requesterId, Guid filamentId);
 
+    /// <summary>Every running request for the filament, from whichever requester; changes to them are kept by <see cref="SaveChangesAsync"/>.</summary>
+    Task<IReadOnlyList<Request>> ListRunningForFilamentAsync(Guid filamentId);
+
+    /// <summary>Every running request of the requester to the owner; changes to them are kept by <see cref="SaveChangesAsync"/>.</summary>
+    Task<IReadOnlyList<Request>> ListRunningBetweenAsync(Guid ownerId, Guid requesterId);
+
     /// <summary>The requests handed over for any of the given filaments: at most one per filament, which is lent for it.</summary>
     Task<IReadOnlyList<Request>> ListHandedOverAsync(IReadOnlyCollection<Guid> filamentIds);
 
     /// <summary>Every request the user takes part in, on either side, the last changed first.</summary>
     Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId);
 
-    /// <summary>How many requests the user takes part in are unread for their side, leaving out the given one.</summary>
+    /// <summary>
+    /// How many requests the user takes part in are unread for their side, leaving out the given one
+    /// and those they deleted from their own list.
+    /// </summary>
     Task<int> CountUnreadAsync(Guid userId, Guid? except);
 
     Task SaveChangesAsync();
@@ -37,7 +46,9 @@ public interface IPushDelivery
 /// </summary>
 /// <param name="RecipientId">The user it is for: a side of the request who did not make the change.</param>
 /// <param name="State">The state the request has entered.</param>
-/// <param name="UserName">The user name of whoever made the change; null when the instance made it, which names nobody.</param>
+/// <param name="UserName">
+/// The user name of whoever made the change; null when the request lapsed, which names nobody, whoever's doing brought it about.
+/// </param>
 public sealed record RequestEvent(
     Guid RecipientId,
     Guid RequestId,

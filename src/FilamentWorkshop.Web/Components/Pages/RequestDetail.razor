@@ -117,6 +117,15 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     </form>
 }
 
+@if (OffersRemove)
+{
+    @* Only from the user's own list; the other side keeps the request. *@
+    <form method="post" @formname="remove" @onsubmit="RemoveAsync" class="border-top pt-3" data-remove>
+        <AntiforgeryToken />
+        <button type="submit" class="btn btn-outline-secondary">Aus meiner Liste löschen</button>
+    </form>
+}
+
 @code {
     private const string Accept = "accept";
     private const string Decline = "decline";
@@ -165,6 +174,9 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
 
     private bool OffersWithdraw => view!.CanWithdraw || ReceivingFrom(Party.Requester);
 
+    /// <summary>Either side deletes a closed request from its own list.</summary>
+    private bool OffersRemove => view!.CanRemove || receiving;
+
     private bool ReceivingFrom(Party side) => receiving && view!.Side == side;
 
     private Guid UserId => HttpContext.User.AccountId();
@@ -203,6 +215,20 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     private async Task DeclineAsync() => ShowOutcome(await Requests.DeclineAsync(UserId, Id, DeclineInput.Reply));
 
     private async Task WithdrawAsync() => ShowOutcome(await Requests.WithdrawAsync(UserId, Id));
+
+    private async Task RemoveAsync()
+    {
+        var outcome = await Requests.RemoveFromListAsync(UserId, Id);
+        if (outcome == TransitionOutcome.Done)
+        {
+            receiving = false;
+            Navigation.NavigateTo("/requests");
+        }
+        else
+        {
+            ShowOutcome(outcome);
+        }
+    }
 
     private async Task HandOverAsync() => ShowOutcome(await Requests.HandOverAsync(UserId, Id));
 

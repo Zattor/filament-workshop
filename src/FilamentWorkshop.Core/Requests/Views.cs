@@ -21,6 +21,9 @@ public sealed record RequestView(Request Request, Party Side, string OtherUserNa
 
     public bool CanWithdraw => RequestTransition.Withdraw.IsAllowed(Request.State, Side);
 
+    /// <summary>Whether this side may delete the request from its own list.</summary>
+    public bool CanRemove => Request.State.IsClosed();
+
     /// <summary>Handing over is the next step, whether or not the filament is back from another request yet.</summary>
     public bool CanHandOver => RequestTransition.HandOver.IsAllowed(Request.State, Side);
 
