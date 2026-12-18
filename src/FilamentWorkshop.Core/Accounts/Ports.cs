@@ -28,6 +28,9 @@ public interface IAccounts
 
     Task<bool> IsOperatorAsync(Guid accountId);
 
+    /// <returns>The user name of the operator, or null while no account exists.</returns>
+    Task<string?> FindOperatorUserNameAsync();
+
     Task<OwnAccount> GetAsync(Guid accountId);
 
     /// <returns>The problems that kept the user name as it was; none if it is changed.</returns>
