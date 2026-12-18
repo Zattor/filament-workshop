@@ -152,7 +152,12 @@ public sealed class RequestService(
                 return TransitionOutcome.NotAllowed;
             }
 
-            request.RemoveFor(side);
+            // Once the other side's account is deleted, nobody else keeps it.
+            if (request.RemoveFor(side))
+            {
+                requests.Remove(request);
+            }
+
             await requests.SaveChangesAsync();
             return TransitionOutcome.Done;
         });
@@ -170,6 +175,36 @@ public sealed class RequestService(
     /// </summary>
     internal async Task<IReadOnlyList<RequestEvent>> LapseBetweenAsync(Guid ownerId, Guid requesterId) =>
         await LapseAsync(await requests.ListRunningBetweenAsync(ownerId, requesterId), causedBy: Party.Owner);
+
+    /// <summary>
+    /// Leaves the user out of every request they take part in, as deleting their account brings about:
+    /// the running ones lapse, unread for the other side alone, and what remains of the closed ones for the other side
+    /// keeps no words of theirs. A request neither side keeps any more is deleted.
+    /// It runs within the caller's transaction, before the account goes; the events it returns go to
+    /// <see cref="DeliverAsync"/> once that is kept.
+    /// </summary>
+    internal async Task<IReadOnlyList<RequestEvent>> ForgetAccountAsync(Guid userId)
+    {
+        var involving = await requests.ListEveryInvolvingAsync(userId);
+        var events = new List<RequestEvent>();
+        foreach (var request in involving)
+        {
+            // Not SideOf: a request the user already deleted from their own list still holds their words.
+            var side = request.OwnerId == userId ? Party.Owner : Party.Requester;
+            if (request.State.IsRunning())
+            {
+                events.AddRange(await LapseAsync([request], causedBy: side));
+            }
+
+            if (request.Forget(side))
+            {
+                requests.Remove(request);
+            }
+        }
+
+        await requests.SaveChangesAsync();
+        return events;
+    }
 
     /// <summary>
     /// The instance ends the requests. They become unread for every side but the one whose doing brought it about.
@@ -396,7 +431,8 @@ public sealed class RequestService(
 
     private static RequestView View(Request request, Party side, Dictionary<Guid, string> names)
     {
-        return new RequestView(request, side, names.GetValueOrDefault(request.OtherThan(side), string.Empty));
+        // Only a deleted account is missing among the friends.
+        return new RequestView(request, side, names.GetValueOrDefault(request.OtherThan(side)));
     }
 
     private static string? TrimmedOrNull(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

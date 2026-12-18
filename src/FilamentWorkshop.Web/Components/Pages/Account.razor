@@ -1,5 +1,7 @@
 @page "/account"
 @inject AccountService Accounts
+@inject AccountDeletionService Deletion
+@inject NavigationManager Navigation
 
 <PageTitle>Konto</PageTitle>
 
@@ -75,7 +77,52 @@
     <button type="submit" class="btn btn-primary">Passwort ändern</button>
 </form>
 
+<section class="border-top pt-3 mb-4" data-delete-section>
+    <h2 class="h5">Konto löschen</h2>
+    @if (account.IsOperator)
+    {
+        @* The role is handed on by a command in the container; there is no button for it. *@
+        <p data-operator-cannot-delete>Als Betreiber kannst du dein Konto nicht löschen. Übertrage die Betreiberrolle zuerst per Befehl im Container.</p>
+    }
+    else
+    {
+        <p>Dein Bestand, deine Angaben und deine Nachrichten in Anfragen verschwinden sofort. Laufende Anfragen von dir und an dich werden hinfällig.</p>
+        @if (Ask != Delete)
+        {
+            <a href="@($"account?ask={Delete}")" class="btn btn-outline-danger" data-delete-account>Konto löschen</a>
+        }
+    }
+    @if (OffersDelete)
+    {
+        <div data-delete-question>
+            <p class="fw-semibold" data-question>Konto löschen?</p>
+            <p>Das lässt sich nicht rückgängig machen.</p>
+            <div class="d-flex gap-2">
+                <form method="post" @formname="delete-account" @onsubmit="DeleteAsync" data-delete-account>
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-danger">Konto löschen</button>
+                </form>
+                <a href="account" class="btn btn-outline-secondary" data-cancel>Abbrechen</a>
+            </div>
+        </div>
+    }
+</section>
+
 @code {
+    private const string Delete = "delete";
+
+    /// <summary>"delete" once "Konto löschen" was tapped, to ask before anything goes.</summary>
+    [SupplyParameterFromQuery]
+    private string? Ask { get; set; }
+
+    /// <summary>
+    /// The question, once asked; while a form is being received the form is there to take it whatever the page offers,
+    /// so that one sent by hand reaches the rule and is refused by it.
+    /// </summary>
+    private bool OffersDelete => (Ask == Delete && !account.IsOperator) || receiving;
+
+    private bool receiving;
+
     private OwnAccount account = default!;
     private Change? attempted;
     private Change? changed;
@@ -101,7 +148,25 @@
 
     private Guid AccountId => HttpContext.User.AccountId();
 
-    protected override async Task OnInitializedAsync() => account = await Accounts.GetOwnAccountAsync(AccountId);
+    protected override async Task OnInitializedAsync()
+    {
+        receiving = HttpMethods.IsPost(HttpContext.Request.Method);
+        account = await Accounts.GetOwnAccountAsync(AccountId);
+    }
+
+    private async Task DeleteAsync()
+    {
+        receiving = false;
+        if (await Deletion.DeleteAsync(AccountId) == AccountDeletion.Deleted)
+        {
+            await Accounts.SignOutAsync();
+            Navigation.NavigateTo("/login?accountDeleted=true");
+            return;
+        }
+
+        // Only the operator is refused, and the page already says why.
+        HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+    }
 
     private Task ChangeUserNameAsync() =>
         ChangeAsync(Change.UserName, () => Accounts.ChangeUserNameAsync(AccountId, UserName ?? string.Empty));
@@ -114,6 +179,7 @@
 
     private async Task ChangeAsync(Change change, Func<Task<IReadOnlyList<AccountProblem>>> apply)
     {
+        receiving = false;
         attempted = change;
         problems = await apply();
         if (problems.Count > 0)

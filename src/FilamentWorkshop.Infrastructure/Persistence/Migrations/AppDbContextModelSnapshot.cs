@@ -465,18 +465,6 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("FilamentId")
                         .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("RequesterId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

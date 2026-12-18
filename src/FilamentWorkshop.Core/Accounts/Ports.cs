@@ -78,6 +78,12 @@ public interface IAccounts
     /// <summary>Makes the account the operator and the operator until now an ordinary user.</summary>
     Task TransferOperatorAsync(Guid accountId);
 
+    /// <summary>
+    /// Deletes the account with everything that belongs to it alone, and so ends every session of it at once.
+    /// Requests are not among them; they are settled before.
+    /// </summary>
+    Task DeleteAsync(Guid accountId);
+
     /// <summary>Every account but the given one, by user name alone; in no particular order.</summary>
     Task<IReadOnlyList<Friend>> ListFriendsAsync(Guid accountId);
 

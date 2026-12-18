@@ -32,10 +32,10 @@ public sealed class Request
     /// <summary>The amount asked for in grams; null if the requester named none.</summary>
     public int? Grams { get; init; }
 
-    /// <summary>The requester's message; null if they wrote none.</summary>
-    public string? Message { get; init; }
+    /// <summary>The requester's message; null if they wrote none, or once their account is deleted.</summary>
+    public string? Message { get; set; }
 
-    /// <summary>The owner's answer; null if they wrote none.</summary>
+    /// <summary>The owner's answer; null if they wrote none, or once their account is deleted.</summary>
     public string? Reply { get; set; }
 
     public RequestState State { get; set; }
@@ -70,7 +70,8 @@ public sealed class Request
     /// Deletes the request from the given side's own list: it is gone for that side, and no longer unread for it,
     /// while the other side keeps it as it was.
     /// </summary>
-    public void RemoveFor(Party side)
+    /// <returns>Whether neither side has the request in its list any more, so that nothing keeps it.</returns>
+    public bool RemoveFor(Party side)
     {
         MarkUnreadBy(side, false);
         if (side == Party.Owner)
@@ -81,6 +82,28 @@ public sealed class Request
         {
             RemovedByRequester = true;
         }
+
+        return RemovedByOwner && RemovedByRequester;
+    }
+
+    /// <summary>
+    /// Leaves out of the request everything of the given side but its internal id, as deleting that side's account
+    /// brings about: their words are gone and the request is out of their list. The other side keeps it, and only
+    /// the details of the filament and the other side's own words remain.
+    /// </summary>
+    /// <returns>Whether neither side has the request in its list any more, so that nothing keeps it.</returns>
+    public bool Forget(Party side)
+    {
+        if (side == Party.Owner)
+        {
+            Reply = null;
+        }
+        else
+        {
+            Message = null;
+        }
+
+        return RemoveFor(side);
     }
 
     /// <summary>Whether the request is unread for the given side.</summary>

@@ -7,6 +7,11 @@
 
 <h1>Anmelden</h1>
 
+@if (AccountDeleted)
+{
+    <p class="alert alert-success" role="status">Dein Konto ist gelöscht.</p>
+}
+
 <EditForm Model="Input" FormName="sign-in" OnValidSubmit="SignInAsync" method="post">
     <DataAnnotationsValidator />
 
@@ -40,6 +45,10 @@
     /// <summary>Where the visitor wanted to go when they were sent here.</summary>
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
+
+    /// <summary>Set after the visitor deleted their own account here.</summary>
+    [SupplyParameterFromQuery]
+    private bool AccountDeleted { get; set; }
 
     [SupplyParameterFromForm]
     private SignInInput Input { get; set; } = default!;

@@ -29,6 +29,11 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
             .Where(request => request.OwnerId == ownerId && request.RequesterId == requesterId && Running.Contains(request.State))
             .ToListAsync();
 
+    public async Task<IReadOnlyList<Request>> ListEveryInvolvingAsync(Guid userId) =>
+        await database.Requests.Where(request => request.OwnerId == userId || request.RequesterId == userId).ToListAsync();
+
+    public void Remove(Request request) => database.Requests.Remove(request);
+
     public async Task<IReadOnlyList<Request>> ListHandedOverAsync(IReadOnlyCollection<Guid> filamentIds) =>
         await database.Requests
             .AsNoTracking()

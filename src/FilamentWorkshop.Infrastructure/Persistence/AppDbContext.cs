@@ -77,17 +77,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
                 .HasForeignKey(entry => entry.FilamentId)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // For now a request leaves with either account; deleting accounts will settle what remains of it.
-            request.HasOne<AppUser>()
-                .WithMany()
-                .HasForeignKey(entry => entry.OwnerId)
-                .OnDelete(DeleteBehavior.Cascade);
-            request.HasOne<AppUser>()
-                .WithMany()
-                .HasForeignKey(entry => entry.RequesterId)
-                .OnDelete(DeleteBehavior.Cascade);
-
+            // A request outlives the account of either side: the other side keeps it, showing a deleted user.
+            // So the two sides are kept as bare ids, which no longer lead to an account once it is deleted;
+            // deleting an account settles its requests beforehand.
             request.HasIndex(entry => new { entry.RequesterId, entry.FilamentId });
+            request.HasIndex(entry => entry.OwnerId);
         });
 
         // The catalogue is a copy of the snapshot that ships with the application, replaced as a whole.

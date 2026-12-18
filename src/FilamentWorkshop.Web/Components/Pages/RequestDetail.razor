@@ -25,7 +25,7 @@
 
 <dl class="row">
     <dt class="col-5">@(view.Side == Party.Owner ? "Von" : "An")</dt>
-    <dd class="col-7" data-other>@view.OtherUserName</dd>
+    <dd class="col-7" data-other>@view.OtherName()</dd>
     @if (Request.Grams is { } grams)
     {
         <dt class="col-5">Menge</dt>
@@ -41,7 +41,7 @@
 @if (Request.Message is not null)
 {
     <figure class="mb-3">
-        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? $"Nachricht von {view.OtherUserName}" : "Deine Nachricht")</figcaption>
+        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? $"Nachricht von {view.OtherName()}" : "Deine Nachricht")</figcaption>
         <blockquote class="mb-0" data-message>@Request.Message</blockquote>
     </figure>
 }
@@ -49,7 +49,7 @@
 @if (Request.Reply is not null)
 {
     <figure class="mb-3">
-        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? "Deine Antwort" : $"Antwort von {view.OtherUserName}")</figcaption>
+        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? "Deine Antwort" : $"Antwort von {view.OtherName()}")</figcaption>
         <blockquote class="mb-0" data-reply>@Request.Reply</blockquote>
     </figure>
 }
