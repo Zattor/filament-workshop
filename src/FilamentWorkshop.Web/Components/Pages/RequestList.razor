@@ -3,10 +3,19 @@
     @foreach (var view in Requests)
     {
         var request = view.Request;
-        <a href="@($"requests/{request.Id}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3" data-request>
+        @* An unread request stands out by a bolder line and a dot; screen readers hear it said. *@
+        <a href="@($"requests/{request.Id}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3 @(view.IsUnread ? "unread" : null)"
+           data-request data-unread="@view.IsUnread">
             <span class="color-dot" style="background-color: @request.ColorValue" data-color-value></span>
             <div class="flex-grow-1">
-                <div><strong data-filament-name>@request.Manufacturer @request.Material</strong></div>
+                <div>
+                    @if (view.IsUnread)
+                    {
+                        <span class="unread-dot" aria-hidden="true"></span>
+                        <span class="visually-hidden">Ungelesen: </span>
+                    }
+                    <strong data-filament-name>@request.Manufacturer @request.Material</strong>
+                </div>
                 <div class="text-secondary">
                     <span data-color-name>@request.ColorName</span>
                     · <span data-other>@view.OtherUserName</span>

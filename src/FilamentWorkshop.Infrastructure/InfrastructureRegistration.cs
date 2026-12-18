@@ -10,6 +10,7 @@ using FilamentWorkshop.Infrastructure.Catalog;
 using FilamentWorkshop.Infrastructure.Circle;
 using FilamentWorkshop.Infrastructure.Inventory;
 using FilamentWorkshop.Infrastructure.Persistence;
+using FilamentWorkshop.Infrastructure.Push;
 using FilamentWorkshop.Infrastructure.Requests;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -78,6 +79,7 @@ public static class InfrastructureRegistration
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IFilamentRepository, FilamentRepository>();
         services.AddScoped<IRequestRepository, RequestRepository>();
+        services.AddSingleton<IPushDelivery, NoPushDelivery>();
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddScoped<ISharingRepository, SharingRepository>();
         services.AddSingleton<ICatalogSource>(new OpenFilamentDatabaseSnapshot(catalogSnapshot));

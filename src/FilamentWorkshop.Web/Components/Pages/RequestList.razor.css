@@ -5,3 +5,16 @@
     border-radius: 50%;
     border: 1px solid var(--bs-border-color);
 }
+
+.unread {
+    background-color: var(--bs-primary-bg-subtle);
+}
+
+.unread-dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.25rem;
+    border-radius: 50%;
+    background-color: var(--bs-primary);
+}

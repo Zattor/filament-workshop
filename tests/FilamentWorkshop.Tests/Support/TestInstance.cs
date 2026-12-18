@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using FilamentWorkshop.Core.Requests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -44,6 +45,9 @@ public sealed partial class TestInstance : IAsyncDisposable
 
     /// <summary>The instance's clock; advance it to let deadlines pass.</summary>
     public FakeTimeProvider Clock { get; }
+
+    /// <summary>Every event the instance reported for push delivery, across restarts; nothing is sent.</summary>
+    public RecordedPushes Pushes { get; } = new();
 
     /// <summary>What the instance has logged since it last started.</summary>
     public RecordedLog Log { get; private set; } = null!;
@@ -213,6 +217,8 @@ public sealed partial class TestInstance : IAsyncDisposable
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton<ILoggerProvider>(Log);
+                services.RemoveAll<IPushDelivery>();
+                services.AddSingleton<IPushDelivery>(Pushes);
             });
         });
         _ = _factory.Server; // start now, so that startup failures surface here

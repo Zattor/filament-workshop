@@ -134,7 +134,7 @@
         Answer ??= new();
         DeclineInput ??= new();
         receiving = HttpMethods.IsPost(HttpContext.Request.Method);
-        view = await Requests.GetAsync(UserId, Id);
+        view = await Requests.OpenAsync(UserId, Id);
         if (view is null)
         {
             // Somebody else's request, or none at all.

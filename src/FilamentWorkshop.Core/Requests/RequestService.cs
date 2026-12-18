@@ -10,6 +10,7 @@ public sealed class RequestService(
     ISharingRepository sharings,
     IAccounts accounts,
     IUnitOfWork unitOfWork,
+    IPushDelivery push,
     TimeProvider clock)
 {
     /// <summary>
@@ -25,21 +26,22 @@ public sealed class RequestService(
             return new(MakeRequestOutcome.InvalidAmount);
         }
 
-        return await unitOfWork.InTransactionAsync(async () =>
+        var (result, events) = await unitOfWork.InTransactionAsync(async () =>
         {
             if (await filaments.FindAsync(ownerId, filamentId) is not { } filament
                 || !filament.IsVisibleTo(requesterId, await sharings.GetAsync(ownerId)))
             {
-                return new MakeRequestResult(MakeRequestOutcome.NotFound);
+                return (new MakeRequestResult(MakeRequestOutcome.NotFound), NoEvents);
             }
 
             if (await requests.FindRunningAsync(requesterId, filamentId) is { } running)
             {
-                return new MakeRequestResult(MakeRequestOutcome.AlreadyRunning, running.Id);
+                return (new MakeRequestResult(MakeRequestOutcome.AlreadyRunning, running.Id), NoEvents);
             }
 
             var request = new Request
             {
+                Id = Guid.NewGuid(), // known before it is kept, for the event that reports it
                 FilamentId = filament.Id,
                 OwnerId = ownerId,
                 RequesterId = requesterId,
@@ -51,10 +53,12 @@ public sealed class RequestService(
                 Message = TrimmedOrNull(message),
                 CreatedAt = clock.GetUtcNow(),
             };
-            Enter(request, RequestState.Open);
+            var entered = await EnterAsync(request, RequestState.Open, Party.Requester);
             await requests.AddAsync(request);
-            return new MakeRequestResult(MakeRequestOutcome.Made, request.Id);
+            return (new MakeRequestResult(MakeRequestOutcome.Made, request.Id), entered);
         });
+        await DeliverAsync(events);
+        return result;
     }
 
     /// <summary>The requester's running request for the filament, if they have one.</summary>
@@ -74,10 +78,33 @@ public sealed class RequestService(
             [.. all.Where(view => view.Side == Party.Requester)]);
     }
 
-    /// <summary>The request as the user sees it; null if they take no part in it.</summary>
-    public async Task<RequestView?> GetAsync(Guid userId, Guid requestId)
+    /// <summary>How many of the user's requests, on either side, are unread for them.</summary>
+    /// <param name="opened">A request the user is opening right now, which counts as read whatever it says yet.</param>
+    public Task<int> CountUnreadAsync(Guid userId, Guid? opened = null) => requests.CountUnreadAsync(userId, opened);
+
+    /// <summary>
+    /// Opens the request as the user: it shows as they see it and is no longer unread for them.
+    /// Null if they take no part in it.
+    /// </summary>
+    public async Task<RequestView?> OpenAsync(Guid userId, Guid requestId)
     {
-        if (await requests.FindAsync(requestId) is not { } request || request.SideOf(userId) is not { } side)
+        // Not interleaved with a change by the other side, which would otherwise be marked read unseen.
+        var opened = await unitOfWork.InTransactionAsync(async () =>
+        {
+            if (await requests.FindAsync(requestId) is not { } request || request.SideOf(userId) is not { } side)
+            {
+                return ((Request Request, Party Side)?)null;
+            }
+
+            if (request.IsUnreadBy(side))
+            {
+                request.MarkUnreadBy(side, false);
+                await requests.SaveChangesAsync();
+            }
+
+            return ((Request Request, Party Side)?)(request, side);
+        });
+        if (opened is not { Request: var request, Side: var side })
         {
             return null;
         }
@@ -108,33 +135,62 @@ public sealed class RequestService(
     /// The one way a request moves on: by a row of the table of transitions, taken by the side that row
     /// names, with the effect that row has. Refused if the table does not allow it.
     /// </summary>
-    private async Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Action<Request> effect) =>
-        await unitOfWork.InTransactionAsync(async () =>
+    private async Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Action<Request> effect)
+    {
+        var (outcome, events) = await unitOfWork.InTransactionAsync(async () =>
         {
             if (await requests.FindAsync(requestId) is not { } request || request.SideOf(userId) is not { } side)
             {
-                return TransitionOutcome.NotFound;
+                return (TransitionOutcome.NotFound, NoEvents);
             }
 
             if (!transition.IsAllowed(request.State, side))
             {
-                return TransitionOutcome.NotAllowed;
+                return (TransitionOutcome.NotAllowed, NoEvents);
             }
 
             effect(request);
-            Enter(request, transition.To);
+            var entered = await EnterAsync(request, transition.To, side);
             await requests.SaveChangesAsync();
-            return TransitionOutcome.Done;
+            return (TransitionOutcome.Done, entered);
         });
+        await DeliverAsync(events);
+        return outcome;
+    }
+
+    private static readonly IReadOnlyList<RequestEvent> NoEvents = [];
 
     /// <summary>
-    /// What every new state of a request comes with, the first one included. Whatever else every change
-    /// brings about (marking it unread for the other side, reporting it) belongs here, so that none goes without it.
+    /// What every new state of a request comes with, the first one included: it becomes unread for every side
+    /// that did not bring it about, and the same change is to be reported to each of them for push delivery.
+    /// Whatever else every change brings about belongs here too, so that none goes without it.
     /// </summary>
-    private void Enter(Request request, RequestState state)
+    /// <param name="by">The side that brought the change about; null for the instance, which leaves it unread for both.</param>
+    /// <returns>The events to deliver once the change is kept.</returns>
+    private async Task<IReadOnlyList<RequestEvent>> EnterAsync(Request request, RequestState state, Party? by)
     {
         request.State = state;
         request.ChangedAt = clock.GetUtcNow();
+
+        var userName = by is { } changer ? (await accounts.FindAsync(request.UserOn(changer)))?.UserName : null;
+        var events = new List<RequestEvent>();
+        foreach (var recipient in new[] { Party.Owner, Party.Requester }.Where(side => side != by))
+        {
+            request.MarkUnreadBy(recipient, true);
+            events.Add(new RequestEvent(
+                request.UserOn(recipient), request.Id, state, userName, request.Manufacturer, request.Material, request.ColorName));
+        }
+
+        return events;
+    }
+
+    /// <summary>Hands the events to push delivery, after the change they report is kept.</summary>
+    private async Task DeliverAsync(IReadOnlyList<RequestEvent> events)
+    {
+        foreach (var requestEvent in events)
+        {
+            await push.DeliverAsync(requestEvent);
+        }
     }
 
     private static void SetReply(Request request, string? reply) => request.Reply = TrimmedOrNull(reply);
