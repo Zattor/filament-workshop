@@ -45,11 +45,36 @@ public sealed class Request
     /// <summary>When the state last changed, or the request was made.</summary>
     public DateTimeOffset ChangedAt { get; set; }
 
+    /// <summary>Ungelesen for the owner: changed by somebody else since the owner last opened it.</summary>
+    public bool UnreadByOwner { get; set; }
+
+    /// <summary>Ungelesen for the requester: changed by somebody else since the requester last opened it.</summary>
+    public bool UnreadByRequester { get; set; }
+
     /// <summary>The side the user takes in this request; null if they take none and so may not see it.</summary>
     public Party? SideOf(Guid userId) =>
         userId == OwnerId ? Party.Owner
         : userId == RequesterId ? Party.Requester
         : null;
+
+    /// <summary>Whether the request is unread for the given side.</summary>
+    public bool IsUnreadBy(Party side) => side == Party.Owner ? UnreadByOwner : UnreadByRequester;
+
+    /// <summary>Marks the request unread, or read, for the given side.</summary>
+    public void MarkUnreadBy(Party side, bool unread)
+    {
+        if (side == Party.Owner)
+        {
+            UnreadByOwner = unread;
+        }
+        else
+        {
+            UnreadByRequester = unread;
+        }
+    }
+
+    /// <summary>The user taking the given side.</summary>
+    public Guid UserOn(Party side) => side == Party.Owner ? OwnerId : RequesterId;
 
     /// <summary>The other side of the request from the given side.</summary>
     public Guid OtherThan(Party side) => side == Party.Owner ? RequesterId : OwnerId;

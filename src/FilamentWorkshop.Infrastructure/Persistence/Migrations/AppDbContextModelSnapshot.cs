@@ -223,6 +223,12 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("UnreadByOwner")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("UnreadByRequester")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("FilamentId");

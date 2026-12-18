@@ -30,5 +30,10 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
             .OrderByDescending(request => request.ChangedAt)
             .ThenByDescending(request => request.CreatedAt)];
 
+    public async Task<int> CountUnreadAsync(Guid userId, Guid? except) =>
+        await database.Requests.CountAsync(request =>
+            request.Id != except
+            && ((request.OwnerId == userId && request.UnreadByOwner) || (request.RequesterId == userId && request.UnreadByRequester)));
+
     public async Task SaveChangesAsync() => await database.SaveChangesAsync();
 }

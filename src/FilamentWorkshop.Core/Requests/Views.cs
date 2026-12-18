@@ -7,6 +7,9 @@ public sealed record RequestView(Request Request, Party Side, string OtherUserNa
     /// <summary>The owner's own remaining amount of the filament, while it lies in their inventory; null for the requester.</summary>
     public int? OwnRemainingGrams { get; init; }
 
+    /// <summary>Ungelesen for this side.</summary>
+    public bool IsUnread => Request.IsUnreadBy(Side);
+
     public bool CanAccept => RequestTransition.Accept.IsAllowed(Request.State, Side);
 
     public bool CanDecline => RequestTransition.Decline.IsAllowed(Request.State, Side);
