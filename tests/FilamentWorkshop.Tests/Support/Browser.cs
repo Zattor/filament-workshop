@@ -22,6 +22,16 @@ public sealed class Browser(Func<HttpClient> connect)
 
     public async Task<Page> GetAsync(string path) => await ReadAsync(await Client.GetAsync(path));
 
+    /// <summary>Fetches a file that is not a page, such as a script, an image or the manifest.</summary>
+    public async Task<FetchedFile> GetFileAsync(string path)
+    {
+        using var response = await Client.GetAsync(path);
+        return new FetchedFile(
+            response.StatusCode,
+            response.Content.Headers.ContentType?.MediaType,
+            await response.Content.ReadAsByteArrayAsync());
+    }
+
     /// <summary>
     /// Submits the form matching <paramref name="formSelector"/> on <paramref name="page"/>.
     /// Fields already in the form (hidden ones such as the antiforgery token included) are
@@ -125,4 +135,10 @@ public sealed record Page(Uri Url, HttpStatusCode Status, IHtmlDocument Document
 {
     /// <summary>The visible text of the first element matching the selector, or null.</summary>
     public string? Text(string selector) => Document.QuerySelector(selector)?.TextContent.Trim();
+}
+
+/// <summary>A file as the browser received it.</summary>
+public sealed record FetchedFile(HttpStatusCode Status, string? MediaType, byte[] Content)
+{
+    public string Text => System.Text.Encoding.UTF8.GetString(Content);
 }
