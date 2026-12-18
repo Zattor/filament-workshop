@@ -41,14 +41,38 @@ public sealed class InventoryService(IFilamentRepository filaments)
     public IReadOnlyList<FilamentProblem> CheckNewFilaments(NewFilament filament, int? count) =>
         FilamentRules.Check(Normalized(filament), count);
 
-    /// <param name="material">Narrows the filaments to this material; null shows the whole inventory.</param>
+    /// <param name="material">
+    /// Narrows the filaments to this material, whatever the case it is written in; null or empty shows the whole inventory.
+    /// </param>
     public async Task<InventoryView> GetInventoryAsync(Guid ownerId, string? material = null)
     {
         var all = await filaments.ListByOwnerAsync(ownerId);
+
+        // A material is free text, so one material may be spelled "PLA" and "pla". It is one material
+        // all the same, named by its most frequent spelling; among equally frequent ones the first in order.
+        string[] materials =
+        [
+            .. all.GroupBy(filament => filament.Material, StringComparer.OrdinalIgnoreCase)
+                .Select(sameMaterial => sameMaterial
+                    .GroupBy(filament => filament.Material)
+                    .OrderByDescending(spelling => spelling.Count())
+                    .ThenBy(spelling => spelling.Key, StringComparer.Ordinal)
+                    .First().Key)
+                .Order(StringComparer.OrdinalIgnoreCase),
+        ];
+
+        if (string.IsNullOrEmpty(material))
+        {
+            return new InventoryView(all, materials, Material: null);
+        }
+
         return new InventoryView(
-            material is null ? all : [.. all.Where(filament => filament.Material == material)],
-            [.. all.Select(filament => filament.Material).Distinct().Order(StringComparer.OrdinalIgnoreCase)]);
+            [.. all.Where(filament => SameMaterial(filament.Material, material))],
+            materials,
+            materials.FirstOrDefault(known => SameMaterial(known, material)) ?? material);
     }
+
+    private static bool SameMaterial(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 
     private static NewFilament Normalized(NewFilament filament) => filament with
     {

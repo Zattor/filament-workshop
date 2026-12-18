@@ -406,6 +406,49 @@ public class InventoryTests
     }
 
     [Fact]
+    public async Task One_material_in_several_spellings_gets_one_chip_that_lists_them_all()
+    {
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+        await AddSomeFilamentAsync(browser, ("Input.Material", "pla"), ("Input.Manufacturer", "Anycubic"));
+        await AddSomeFilamentAsync(browser, ("Input.Material", "PLA"), ("Input.Manufacturer", "Bambu Lab"), ("Input.Count", "2"));
+        await AddSomeFilamentAsync(browser, ("Input.Material", "Petg"), ("Input.Manufacturer", "Creality"));
+        var inventory = await AddSomeFilamentAsync(browser, ("Input.Material", "PETG"), ("Input.Manufacturer", "Das Filament"));
+
+        // The most frequent spelling names the chip; where two are as frequent, the one that sorts first.
+        var chips = inventory.Document.QuerySelectorAll("[data-filters] a");
+        Assert.Equal(["Alle", "PETG", "PLA"], chips.Select(chip => chip.TextContent.Trim()));
+
+        var pla = await browser.GetAsync("/" + chips[2].GetAttribute("href"));
+
+        Assert.Equal(["pla", "PLA", "PLA"], Rows(pla).Select(row => Text(row, "[data-material]")));
+        Assert.Equal("3 Filamente · 3.000 g", pla.Text("[data-summary]"));
+        Assert.Equal("PLA", pla.Text("[data-filters] a[aria-current=true]"));
+
+        var typedByHand = await browser.GetAsync("/inventory?material=petG");
+
+        Assert.Equal(["Petg", "PETG"], Rows(typedByHand).Select(row => Text(row, "[data-material]")));
+        Assert.Equal("PETG", typedByHand.Text("[data-filters] a[aria-current=true]"));
+    }
+
+    [Fact]
+    public async Task An_unopened_filament_that_is_not_full_is_refused()
+    {
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+
+        var refused = await AddSomeFilamentAsync(browser, ("Input.Unopened", "true"), ("Input.RemainingGrams", "400"));
+
+        Assert.Equal(["Ein ungeöffnetes Filament hat die volle Restmenge."], Messages(refused));
+        Assert.Null(refused.Document.QuerySelector("[data-remaining-field][hidden]"));
+        Assert.Empty(Rows(await browser.GetAsync("/inventory")));
+
+        var saved = await AddSomeFilamentAsync(browser, ("Input.Unopened", "true"), ("Input.RemainingGrams", "1000"));
+
+        Assert.Equal("ungeöffnet", Text(Assert.Single(Rows(saved)), "[data-unopened]"));
+    }
+
+    [Fact]
     public async Task A_user_sees_and_fills_only_their_own_inventory()
     {
         await using var instance = TestInstance.Start();

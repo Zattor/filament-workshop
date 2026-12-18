@@ -38,7 +38,7 @@ public sealed class Filament
         ? 0
         : Math.Clamp((int)Math.Round(100m * RemainingGrams / NominalWeightGrams), 1, 100);
 
-    /// <summary>Still in its original packaging (ungeöffnet); says nothing about the remaining amount.</summary>
+    /// <summary>Still in its original packaging (ungeöffnet), and so full. A full filament may be opened all the same.</summary>
     public required bool IsUnopened { get; set; }
 
     /// <summary>Free text that friends can read.</summary>

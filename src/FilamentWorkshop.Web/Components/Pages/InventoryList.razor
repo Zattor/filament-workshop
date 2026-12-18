@@ -29,10 +29,10 @@
 else
 {
     <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Nach Material einschränken" data-filters>
-        <a href="inventory" class="@ChipClass(Material is null)" aria-current="@(Material is null ? "true" : null)">Alle</a>
+        <a href="inventory" class="@ChipClass(inventory.Material is null)" aria-current="@(inventory.Material is null ? "true" : null)">Alle</a>
         @foreach (var material in inventory.Materials)
         {
-            <a href="@($"inventory?material={Uri.EscapeDataString(material)}")" class="@ChipClass(material == Material)" aria-current="@(material == Material ? "true" : null)">@material</a>
+            <a href="@($"inventory?material={Uri.EscapeDataString(material)}")" class="@ChipClass(material == inventory.Material)" aria-current="@(material == inventory.Material ? "true" : null)">@material</a>
         }
     </nav>
 
@@ -86,7 +86,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         inventory = await Inventory.GetInventoryAsync(
-            HttpContext.User.AccountId(), Material = string.IsNullOrEmpty(Material) ? null : Material);
+            HttpContext.User.AccountId(), Material);
         filaments = inventory.Filaments;
     }
 

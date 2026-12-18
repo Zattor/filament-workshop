@@ -19,6 +19,9 @@ public enum FilamentProblem
     RemainingInvalid,
     CountInvalid,
 
+    /// <summary>An unopened filament is full; one with less left has been opened.</summary>
+    UnopenedNotFull,
+
     /// <summary>Several filaments at once are always unopened and full; an opened one is adjusted afterwards.</summary>
     SeveralNotUnopenedAndFull,
 }
@@ -70,13 +73,19 @@ public static class FilamentRules
                 filament.IsUnopened && (filament.RemainingGrams is null || filament.RemainingGrams == filament.NominalWeightGrams),
                 FilamentProblem.SeveralNotUnopenedAndFull);
         }
+        else if (filament.RemainingGrams is not { } remaining)
+        {
+            Require(filament.IsUnopened, FilamentProblem.RemainingInvalid);
+        }
+        else if (remaining < 0 || (nominalWeightIsValid && remaining > filament.NominalWeightGrams))
+        {
+            problems.Add(FilamentProblem.RemainingInvalid);
+        }
         else
         {
             Require(
-                filament.RemainingGrams is { } remaining
-                    ? remaining >= 0 && (!nominalWeightIsValid || remaining <= filament.NominalWeightGrams)
-                    : filament.IsUnopened,
-                FilamentProblem.RemainingInvalid);
+                !filament.IsUnopened || !nominalWeightIsValid || remaining == filament.NominalWeightGrams,
+                FilamentProblem.UnopenedNotFull);
         }
 
         return problems;

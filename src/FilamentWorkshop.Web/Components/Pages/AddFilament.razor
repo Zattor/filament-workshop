@@ -138,6 +138,10 @@ else if (saved > 1)
         {
             <div class="validation-message">Gib die Restmenge in ganzen Gramm an, von 0 bis zum Nenngewicht.</div>
         }
+        @if (Has(FilamentProblem.UnopenedNotFull))
+        {
+            <div class="validation-message">Ein ungeöffnetes Filament hat die volle Restmenge.</div>
+        }
     </div>
 
     <div class="mb-3">
@@ -258,7 +262,8 @@ else if (saved > 1)
         several = WholeNumber(Input.Count) > 1;
 
         // A remaining amount that was refused is shown with its message, whatever else was sent.
-        asksForRemaining = !several && (!Input.Unopened || Has(FilamentProblem.RemainingInvalid));
+        asksForRemaining = !several
+            && (!Input.Unopened || Has(FilamentProblem.RemainingInvalid) || Has(FilamentProblem.UnopenedNotFull));
     }
 
     private bool Has(FilamentProblem problem) => problems.Contains(problem);
