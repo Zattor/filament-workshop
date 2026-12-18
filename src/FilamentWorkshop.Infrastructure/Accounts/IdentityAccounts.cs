@@ -19,6 +19,10 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
     public Task<bool> IsOperatorAsync(Guid accountId) =>
         users.Users.AnyAsync(user => user.Id == accountId && user.IsOperator);
 
+    public async Task<IReadOnlyList<AccountListing>> ListAsync() => await users.Users
+        .Select(user => new AccountListing(user.Id, user.UserName!, user.Email!, user.IsOperator))
+        .ToListAsync();
+
     public async Task<SignInResult> SignInAsync(string email, string password)
     {
         var user = await users.FindByEmailAsync(email);

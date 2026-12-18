@@ -37,6 +37,30 @@ public sealed class AccountService(
         return token;
     }
 
+    /// <summary>The invitations that can still be redeemed, the one expiring first on top.</summary>
+    public async Task<IReadOnlyList<OpenInvitation>> OpenInvitationsAsync() =>
+    [
+        .. (await invitations.ListUnredeemedAsync())
+            .Where(invitation => StateOf(invitation) == InvitationState.Valid)
+            .Select(invitation => new OpenInvitation(invitation.Id, invitation.ExpiresAt)),
+    ];
+
+    /// <summary>
+    /// Revokes an open invitation: from then on it is as if it had never been issued.
+    /// </summary>
+    /// <returns>False if the invitation was no longer open, so there was nothing to revoke.</returns>
+    public Task<bool> RevokeInvitationAsync(Guid invitationId) => unitOfWork.InTransactionAsync(async () =>
+    {
+        var invitation = await invitations.FindAsync(invitationId);
+        if (StateOf(invitation) != InvitationState.Valid)
+        {
+            return false;
+        }
+
+        await invitations.RemoveAsync(invitation!);
+        return true;
+    });
+
     public async Task<InvitationState> CheckInvitationAsync(string token) => StateOf(await invitations.FindByTokenHashAsync(Hash(token)));
 
     /// <summary>
@@ -83,6 +107,10 @@ public sealed class AccountService(
     public Task SignOutAsync() => accounts.SignOutAsync();
 
     public Task<bool> IsOperatorAsync(Guid accountId) => accounts.IsOperatorAsync(accountId);
+
+    /// <summary>All accounts of the instance by user name, for the operator's eyes.</summary>
+    public async Task<IReadOnlyList<AccountListing>> ListAccountsAsync() =>
+        [.. (await accounts.ListAsync()).OrderBy(account => account.UserName, StringComparer.CurrentCultureIgnoreCase)];
 
     private InvitationState StateOf(Invitation? invitation) =>
         invitation?.StateAt(clock.UtcNow) ?? InvitationState.Unknown;

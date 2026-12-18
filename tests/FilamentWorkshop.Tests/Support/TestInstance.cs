@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using FilamentWorkshop.Core.Accounts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
@@ -120,16 +119,15 @@ public sealed partial class TestInstance : IAsyncDisposable
         return browser;
     }
 
-    /// <summary>The path of a fresh invitation.</summary>
-    /// <remarks>
-    /// Reaches past the HTTP seam only until the operator can issue invitations in the interface;
-    /// from then on this helper clicks through the operator's page instead.
-    /// </remarks>
+    /// <summary>The path of a fresh invitation, issued by the operator on their page.</summary>
     public async Task<string> IssueInvitationAsync()
     {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var token = await scope.ServiceProvider.GetRequiredService<AccountService>().IssueInvitationAsync();
-        return $"/invitation/{token}";
+        // A fresh sign-in each time, so that no session of a helper can run out while a test lets time pass.
+        var browser = await SignInOperatorAsync();
+        var page = await browser.SubmitFormAsync(await browser.GetAsync("/operator/invitations"), "form[data-issue]");
+        var link = page.Document.QuerySelector("[data-invitation-link]")?.GetAttribute("value")
+            ?? throw new InvalidOperationException("The operator's page showed no invitation link.");
+        return new Uri(link).AbsolutePath;
     }
 
     public async ValueTask DisposeAsync()

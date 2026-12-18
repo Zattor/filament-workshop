@@ -4,9 +4,16 @@ public interface IInvitationRepository
 {
     Task<Invitation?> FindByTokenHashAsync(string tokenHash);
 
+    Task<Invitation?> FindAsync(Guid id);
+
+    /// <summary>The invitations nobody has redeemed, expired ones included, the one expiring first on top.</summary>
+    Task<IReadOnlyList<Invitation>> ListUnredeemedAsync();
+
     Task AddAsync(Invitation invitation);
 
     Task MarkRedeemedAsync(Invitation invitation, DateTimeOffset redeemedAt);
+
+    Task RemoveAsync(Invitation invitation);
 
     Task RemoveAllAsync();
 }
@@ -20,6 +27,8 @@ public interface IAccounts
     Task<IReadOnlyList<AccountProblem>> CreateAsync(NewAccount account, bool asOperator);
 
     Task<bool> IsOperatorAsync(Guid accountId);
+
+    Task<IReadOnlyList<AccountListing>> ListAsync();
 
     /// <summary>Signs the current device in; other devices of the account stay signed in.</summary>
     Task<SignInResult> SignInAsync(string email, string password);

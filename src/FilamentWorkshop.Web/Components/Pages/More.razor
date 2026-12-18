@@ -18,6 +18,14 @@
     }
 </p>
 
+@if (isOperator)
+{
+    <nav class="list-group mb-3" aria-label="Betreiber" data-operator-pages>
+        <a href="operator/invitations" class="list-group-item list-group-item-action">Einladungen</a>
+        <a href="operator/accounts" class="list-group-item list-group-item-action">Konten</a>
+    </nav>
+}
+
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync" data-sign-out>
     <AntiforgeryToken />
     <button type="submit" class="btn btn-outline-secondary">Abmelden</button>

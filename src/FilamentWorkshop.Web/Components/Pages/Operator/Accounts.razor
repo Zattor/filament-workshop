@@ -1,0 +1,31 @@
+@page "/operator/accounts"
+@attribute [Authorize(Policy = OperatorOnly.Policy)]
+@inject AccountService AccountService
+
+<PageTitle>Konten</PageTitle>
+
+<a href="more" data-back>Zurück</a>
+
+<h1>Konten</h1>
+
+<ul class="list-group">
+    @foreach (var account in accounts)
+    {
+        <li class="list-group-item" data-account-row>
+            <div>
+                <strong data-user-name>@account.UserName</strong>
+                @if (account.IsOperator)
+                {
+                    <span class="badge text-bg-secondary" data-operator>Betreiber</span>
+                }
+            </div>
+            <div class="text-secondary" data-email>@account.Email</div>
+        </li>
+    }
+</ul>
+
+@code {
+    private IReadOnlyList<AccountListing> accounts = [];
+
+    protected override async Task OnInitializedAsync() => accounts = await AccountService.ListAccountsAsync();
+}

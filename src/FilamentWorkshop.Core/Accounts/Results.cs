@@ -3,6 +3,12 @@ namespace FilamentWorkshop.Core.Accounts;
 /// <summary>What the invited person chose when redeeming an invitation.</summary>
 public sealed record NewAccount(string Email, string UserName, string Password);
 
+/// <summary>An invitation that can still be redeemed, as the operator sees it; its link cannot be shown again.</summary>
+public sealed record OpenInvitation(Guid Id, DateTimeOffset ExpiresAt);
+
+/// <summary>An account as the operator sees it in the list of accounts; nobody else is shown the e-mail address.</summary>
+public sealed record AccountListing(Guid Id, string UserName, string Email, bool IsOperator);
+
 /// <summary>Why an account could not be created as asked.</summary>
 public enum AccountProblem
 {

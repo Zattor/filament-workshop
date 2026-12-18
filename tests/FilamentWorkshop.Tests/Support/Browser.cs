@@ -68,6 +68,12 @@ public sealed class Browser(Func<HttpClient> connect)
         return await ReadAsync(await Client.GetAsync(new UriBuilder(target) { Query = query }.Uri));
     }
 
+    /// <summary>
+    /// Sends form fields without a page that offers them, as someone does who builds the request by hand.
+    /// </summary>
+    public async Task<Page> PostAsync(string path, params (string Name, string Value)[] fields) => await ReadAsync(
+        await Client.PostAsync(path, new FormUrlEncodedContent(fields.Select(field => new KeyValuePair<string, string>(field.Name, field.Value)))));
+
     /// <summary>Opens the invitation and fills in its form; the browser is signed in afterwards.</summary>
     public async Task<Page> RedeemInvitationAsync(string invitationPath, TestUser user)
     {

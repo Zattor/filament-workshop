@@ -1,0 +1,83 @@
+@page "/operator/invitations"
+@attribute [Authorize(Policy = OperatorOnly.Policy)]
+@inject AccountService Accounts
+@inject PublicAddress Address
+@inject InstanceClock Clock
+
+<PageTitle>Einladungen</PageTitle>
+
+<a href="more" data-back>Zurück</a>
+
+<h1>Einladungen</h1>
+
+@if (issuedLink is not null)
+{
+    <div class="alert alert-success" role="status">
+        <label for="invitation-link" class="form-label">
+            Die Einladung ist ausgestellt. Gib diesen Link weiter; er gilt @Invitation.Validity.Days Tage und für genau ein Konto.
+            Später kannst du ihn hier nicht mehr nachlesen.
+        </label>
+        <input id="invitation-link" class="form-control" readonly value="@issuedLink" data-invitation-link />
+    </div>
+}
+
+<form method="post" @formname="issue-invitation" @onsubmit="IssueAsync" data-issue>
+    <AntiforgeryToken />
+    <button type="submit" class="btn btn-primary">Einladung ausstellen</button>
+</form>
+
+<h2 class="h5 mt-4">Offene Einladungen</h2>
+
+@if (revoked == true)
+{
+    <p class="alert alert-success" role="status" data-revoked>Die Einladung ist widerrufen.</p>
+}
+else if (revoked == false)
+{
+    <p class="alert alert-warning" role="alert" data-not-revoked>Diese Einladung war nicht mehr offen.</p>
+}
+
+@* One form around the list: it is on the page whatever has become of the invitations meanwhile. *@
+<form method="post" @formname="revoke-invitation" @onsubmit="RevokeAsync" data-invitations>
+    <AntiforgeryToken />
+    @if (open.Count == 0)
+    {
+        <p class="text-secondary" data-no-invitations>Es gibt keine offene Einladung.</p>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var invitation in open)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center" data-invitation>
+                    <span data-expires>Gültig bis @Clock.ToInstanceTime(invitation.ExpiresAt).ToString("d. MMMM yyyy, HH:mm") Uhr</span>
+                    <button type="submit" name="Revoke" value="@invitation.Id" class="btn btn-sm btn-outline-danger">Widerrufen</button>
+                </li>
+            }
+        </ul>
+    }
+</form>
+
+@code {
+    private string? issuedLink;
+    private bool? revoked;
+    private IReadOnlyList<OpenInvitation> open = [];
+
+    /// <summary>The invitation whose "Widerrufen" was pressed.</summary>
+    [SupplyParameterFromForm(FormName = "revoke-invitation")]
+    private Guid? Revoke { get; set; }
+
+    protected override async Task OnInitializedAsync() => open = await Accounts.OpenInvitationsAsync();
+
+    private async Task IssueAsync()
+    {
+        issuedLink = Address.InvitationLink(await Accounts.IssueInvitationAsync());
+        open = await Accounts.OpenInvitationsAsync();
+    }
+
+    private async Task RevokeAsync()
+    {
+        revoked = Revoke is { } id && await Accounts.RevokeInvitationAsync(id);
+        open = await Accounts.OpenInvitationsAsync();
+    }
+}
