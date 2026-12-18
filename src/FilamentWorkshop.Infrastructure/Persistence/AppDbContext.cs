@@ -16,6 +16,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 {
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
+    public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+
     public DbSet<Filament> Filaments => Set<Filament>();
 
     public DbSet<CatalogVariant> CatalogVariants => Set<CatalogVariant>();
@@ -33,6 +35,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             .HasFilter("\"IsOperator\" = 1");
 
         builder.Entity<Invitation>().HasIndex(invitation => invitation.TokenHash).IsUnique();
+
+        // A reset link leaves with the account it is for.
+        builder.Entity<PasswordReset>(reset =>
+        {
+            reset.HasIndex(entry => entry.TokenHash).IsUnique();
+            reset.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(entry => entry.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
         // A filament leaves with the account it belongs to.
         builder.Entity<Filament>()
