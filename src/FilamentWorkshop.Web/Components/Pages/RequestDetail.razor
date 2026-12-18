@@ -72,6 +72,33 @@
         </div>
     </form>
 }
+@if (OffersGiveAway)
+{
+    @* Handing over, giving part and giving the whole filament stand side by side, alike. *@
+    <div class="d-flex flex-wrap gap-2 border-top pt-3 mb-3" data-give-actions>
+        <a href="@($"requests/{Id}?give={GivePartQuery}")" class="btn btn-primary" data-give-part>Teilmenge abgeben</a>
+        <form method="post" @formname="give-whole" @onsubmit="GiveWholeAsync" data-give-whole>
+            <AntiforgeryToken />
+            <button type="submit" class="btn btn-primary">Ganzes Filament verschenken</button>
+        </form>
+    </div>
+}
+@if (OffersGivePart)
+{
+    <form method="post" @formname="give-part" @onsubmit="GivePartAsync" novalidate class="mb-3" data-give-part-form>
+        <AntiforgeryToken />
+        <label for="give-grams" class="form-label">Menge in g</label>
+        <div class="input-group">
+            <input id="give-grams" name="GivePart.Grams" value="@GivePart.Grams" class="form-control" inputmode="numeric" />
+            <span class="input-group-text">g</span>
+        </div>
+        @if (amountRefused)
+        {
+            <div class="validation-message">Gib die Menge in ganzen Gramm an, mindestens 1.</div>
+        }
+        <button type="submit" class="btn btn-primary mt-2">Abgeben</button>
+    </form>
+}
 @if (OffersDecline)
 {
     <form method="post" @formname="decline" @onsubmit="DeclineAsync" class="border-top pt-3" data-decline>
@@ -94,8 +121,12 @@
     private const string Accept = "accept";
     private const string Decline = "decline";
 
+    /// <summary>The value of <see cref="Give"/> once "Teilmenge abgeben" is tapped.</summary>
+    private const string GivePartQuery = "part";
+
     private RequestView? view;
     private bool refused;
+    private bool amountRefused;
 
     /// <summary>
     /// While a form of the user's own side is being received, every form of that side is there to take it,
@@ -113,6 +144,13 @@
     [SupplyParameterFromForm(FormName = "decline", Name = "Decline")]
     private ReplyInput DeclineInput { get; set; } = default!;
 
+    [SupplyParameterFromForm(FormName = "give-part", Name = "GivePart")]
+    private AmountInput GivePart { get; set; } = default!;
+
+    /// <summary>Which way of giving away was tapped; only giving part asks for more, the amount.</summary>
+    [SupplyParameterFromQuery(Name = "give")]
+    private string? Give { get; set; }
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
@@ -122,6 +160,11 @@
 
     /// <summary>Declining on its own, once accepting is no longer offered.</summary>
     private bool OffersDecline => (view!.CanDecline && !view.CanAccept) || ReceivingFrom(Party.Owner);
+
+    private bool OffersGiveAway => view!.CanGiveAway || ReceivingFrom(Party.Owner);
+
+    /// <summary>The amount to give, once "Teilmenge abgeben" was tapped.</summary>
+    private bool OffersGivePart => (view!.CanGiveAway && Give == GivePartQuery) || ReceivingFrom(Party.Owner) || amountRefused;
 
     private bool OffersWithdraw => view!.CanWithdraw || ReceivingFrom(Party.Requester);
 
@@ -139,7 +182,11 @@
         {
             // Somebody else's request, or none at all.
             Navigation.NotFound();
+            return;
         }
+
+        // Filled in with the amount asked for, until the owner states another.
+        GivePart ??= new() { Grams = view.Request.Grams?.ToString(System.Globalization.CultureInfo.InvariantCulture) };
     }
 
     private async Task AnswerAsync()
@@ -161,6 +208,14 @@
 
     private async Task DeclineAsync() => ShowOutcome(await Requests.DeclineAsync(UserId, Id, DeclineInput.Reply));
 
+    private async Task GivePartAsync()
+    {
+        var grams = GermanNumber.WholeNumber(GivePart.Grams);
+        ShowOutcome(grams is null ? TransitionOutcome.InvalidAmount : await Requests.GivePartAsync(UserId, Id, grams.Value));
+    }
+
+    private async Task GiveWholeAsync() => ShowOutcome(await Requests.GiveWholeAsync(UserId, Id));
+
     private async Task WithdrawAsync() => ShowOutcome(await Requests.WithdrawAsync(UserId, Id));
 
     /// <summary>Shows the request anew after a change; a refused one says so and stays as it was.</summary>
@@ -176,10 +231,23 @@
                 refused = true;
                 HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
                 break;
+            case TransitionOutcome.UsedUp:
+                // The same question as after maintaining the remaining amount, on the filament itself.
+                Navigation.NavigateTo($"/inventory/{Request.FilamentId}?ask={FilamentSheet.UsedUp}");
+                break;
+            case TransitionOutcome.InvalidAmount:
+                amountRefused = true;
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                break;
             case TransitionOutcome.NotFound:
                 Navigation.NotFound();
                 break;
         }
+    }
+
+    private sealed class AmountInput
+    {
+        public string? Grams { get; set; }
     }
 
     private sealed class ReplyInput

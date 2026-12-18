@@ -119,23 +119,75 @@ public sealed class RequestService(
     }
 
     public Task<TransitionOutcome> AcceptAsync(Guid ownerId, Guid requestId, string? reply) =>
-        TransitionAsync(ownerId, requestId, RequestTransition.Accept, request => SetReply(request, reply));
+        TransitionAsync(ownerId, requestId, RequestTransition.Accept, Sync(request => SetReply(request, reply)));
 
     /// <summary>
     /// Declines an open or accepted request. The reply, or its absence, replaces one given on accepting,
     /// so that a declined request never shows the words of an acceptance.
     /// </summary>
     public Task<TransitionOutcome> DeclineAsync(Guid ownerId, Guid requestId, string? reply) =>
-        TransitionAsync(ownerId, requestId, RequestTransition.Decline, request => SetReply(request, reply));
+        TransitionAsync(ownerId, requestId, RequestTransition.Decline, Sync(request => SetReply(request, reply)));
 
     public Task<TransitionOutcome> WithdrawAsync(Guid requesterId, Guid requestId) =>
-        TransitionAsync(requesterId, requestId, RequestTransition.Withdraw, _ => { });
+        TransitionAsync(requesterId, requestId, RequestTransition.Withdraw, Sync(_ => { }));
+
+    /// <summary>
+    /// Gives away part of the filament of an accepted request: the owner's remaining amount falls by it,
+    /// though never below 0 g, and is then no longer unopened. Nothing enters the requester's inventory.
+    /// </summary>
+    /// <param name="grams">At least 1.</param>
+    public async Task<TransitionOutcome> GivePartAsync(Guid ownerId, Guid requestId, int grams)
+    {
+        if (grams < 1)
+        {
+            return TransitionOutcome.InvalidAmount;
+        }
+
+        return await TransitionAsync(ownerId, requestId, RequestTransition.GivePart, async request =>
+        {
+            if (await OwnersFilamentAsync(request) is not { } filament)
+            {
+                return Effect.Refused;
+            }
+
+            var before = filament.RemainingGrams;
+            filament.SetRemaining(Math.Max(0, before - grams));
+            return before > 0 && filament.RemainingGrams == 0 ? Effect.UsedUp : Effect.Done;
+        });
+    }
+
+    /// <summary>
+    /// Gives away the whole filament of an accepted request: it moves into the requester's inventory with every
+    /// detail, without their consent, and is not hidden there. Every other open or accepted request for it lapses.
+    /// </summary>
+    public Task<TransitionOutcome> GiveWholeAsync(Guid ownerId, Guid requestId) =>
+        TransitionAsync(ownerId, requestId, RequestTransition.GiveWhole, async request =>
+        {
+            if (await OwnersFilamentAsync(request) is not { } filament)
+            {
+                return Effect.Refused;
+            }
+
+            filament.ChangeOwner(request.RequesterId);
+            var lapsed = new List<RequestEvent>();
+            foreach (var other in await requests.ListForFilamentAsync(filament.Id))
+            {
+                if (other.Id != request.Id && other.State is RequestState.Open or RequestState.Accepted)
+                {
+                    // The instance ends them, but the owner brought it about and so already knows.
+                    lapsed.AddRange(await EnterAsync(other, RequestState.Lapsed, by: null, causedBy: Party.Owner));
+                }
+            }
+
+            return new Effect(TransitionOutcome.Done, lapsed);
+        });
 
     /// <summary>
     /// The one way a request moves on: by a row of the table of transitions, taken by the side that row
-    /// names, with the effect that row has. Refused if the table does not allow it.
+    /// names, with the effect that row has. Refused if the table does not allow it, or if the effect refuses
+    /// before it changes anything.
     /// </summary>
-    private async Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Action<Request> effect)
+    private async Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Func<Request, Task<Effect>> effect)
     {
         var (outcome, events) = await unitOfWork.InTransactionAsync(async () =>
         {
@@ -149,14 +201,42 @@ public sealed class RequestService(
                 return (TransitionOutcome.NotAllowed, NoEvents);
             }
 
-            effect(request);
+            var effected = await effect(request);
+            if (effected.Outcome is not (TransitionOutcome.Done or TransitionOutcome.UsedUp))
+            {
+                return (effected.Outcome, NoEvents);
+            }
+
             var entered = await EnterAsync(request, transition.To, side);
             await requests.SaveChangesAsync();
-            return (TransitionOutcome.Done, entered);
+            return (effected.Outcome, (IReadOnlyList<RequestEvent>)[.. entered, .. effected.Events]);
         });
         await DeliverAsync(events);
         return outcome;
     }
+
+    /// <summary>
+    /// What the effect of a transition came to: done, or refused before it changed anything; with the events
+    /// of further requests it moved on.
+    /// </summary>
+    private sealed record Effect(TransitionOutcome Outcome, IReadOnlyList<RequestEvent> Events)
+    {
+        public static Effect Done { get; } = new(TransitionOutcome.Done, NoEvents);
+
+        public static Effect UsedUp { get; } = new(TransitionOutcome.UsedUp, NoEvents);
+
+        public static Effect Refused { get; } = new(TransitionOutcome.NotAllowed, NoEvents);
+    }
+
+    private static Func<Request, Task<Effect>> Sync(Action<Request> effect) => request =>
+    {
+        effect(request);
+        return Task.FromResult(Effect.Done);
+    };
+
+    /// <summary>The filament of the request while it still lies in the owner's inventory.</summary>
+    private async Task<Filament?> OwnersFilamentAsync(Request request) =>
+        request.FilamentId is { } filamentId ? await filaments.FindAsync(request.OwnerId, filamentId) : null;
 
     private static readonly IReadOnlyList<RequestEvent> NoEvents = [];
 
@@ -166,15 +246,19 @@ public sealed class RequestService(
     /// Whatever else every change brings about belongs here too, so that none goes without it.
     /// </summary>
     /// <param name="by">The side that brought the change about; null for the instance, which leaves it unread for both.</param>
+    /// <param name="causedBy">
+    /// For a change by the instance: the side whose own action led to it, which so knows of it already and is
+    /// left out; it is not named all the same.
+    /// </param>
     /// <returns>The events to deliver once the change is kept.</returns>
-    private async Task<IReadOnlyList<RequestEvent>> EnterAsync(Request request, RequestState state, Party? by)
+    private async Task<IReadOnlyList<RequestEvent>> EnterAsync(Request request, RequestState state, Party? by, Party? causedBy = null)
     {
         request.State = state;
         request.ChangedAt = clock.GetUtcNow();
 
         var userName = by is { } changer ? (await accounts.FindAsync(request.UserOn(changer)))?.UserName : null;
         var events = new List<RequestEvent>();
-        foreach (var recipient in new[] { Party.Owner, Party.Requester }.Where(side => side != by))
+        foreach (var recipient in new[] { Party.Owner, Party.Requester }.Where(side => side != by && side != causedBy))
         {
             request.MarkUnreadBy(recipient, true);
             events.Add(new RequestEvent(

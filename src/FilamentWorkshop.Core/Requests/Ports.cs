@@ -10,6 +10,9 @@ public interface IRequestRepository
     /// <summary>The requester's running request for the filament, if there is one.</summary>
     Task<Request?> FindRunningAsync(Guid requesterId, Guid filamentId);
 
+    /// <summary>Every request for the filament, whoever asked; changes to them are kept by <see cref="SaveChangesAsync"/>.</summary>
+    Task<IReadOnlyList<Request>> ListForFilamentAsync(Guid filamentId);
+
     /// <summary>Every request the user takes part in, on either side, the last changed first.</summary>
     Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId);
 

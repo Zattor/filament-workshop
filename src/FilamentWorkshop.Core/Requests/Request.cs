@@ -94,6 +94,12 @@ public enum RequestState
 
     /// <summary>zurückgezogen</summary>
     Withdrawn,
+
+    /// <summary>abgegeben: the owner gave away part of the filament, or the whole filament, which then changed owner.</summary>
+    GivenAway,
+
+    /// <summary>hinfällig: ended by the instance, without a reason.</summary>
+    Lapsed,
 }
 
 /// <summary>Who takes part in a request, and so who may move it on.</summary>

@@ -21,6 +21,9 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
         await database.Requests.FirstOrDefaultAsync(request =>
             request.RequesterId == requesterId && request.FilamentId == filamentId && Running.Contains(request.State));
 
+    public async Task<IReadOnlyList<Request>> ListForFilamentAsync(Guid filamentId) =>
+        await database.Requests.Where(request => request.FilamentId == filamentId).ToListAsync();
+
     public async Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId) =>
         // SQLite cannot order by a DateTimeOffset, so the few requests of one user are ordered here.
         [.. (await database.Requests

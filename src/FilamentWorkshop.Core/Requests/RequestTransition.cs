@@ -24,6 +24,12 @@ public sealed class RequestTransition
     /// <summary>The requester withdraws an open or accepted request.</summary>
     public static RequestTransition Withdraw { get; } = new(RequestState.Withdrawn, Party.Requester, RequestState.Open, RequestState.Accepted);
 
+    /// <summary>The owner gives away part of the filament of an accepted request; their remaining amount falls by it.</summary>
+    public static RequestTransition GivePart { get; } = new(RequestState.GivenAway, Party.Owner, RequestState.Accepted);
+
+    /// <summary>The owner gives away the whole filament of an accepted request; it changes owner.</summary>
+    public static RequestTransition GiveWhole { get; } = new(RequestState.GivenAway, Party.Owner, RequestState.Accepted);
+
     public RequestState To { get; }
 
     private Party By { get; }

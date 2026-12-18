@@ -24,6 +24,15 @@ public enum TransitionOutcome
     /// <summary>No such request, or the user takes no part in it.</summary>
     NotFound,
 
-    /// <summary>The table of transitions does not allow it from this state, or not to this side.</summary>
+    /// <summary>
+    /// The table of transitions does not allow it from this state, or not to this side; or what it acts on,
+    /// the filament, no longer lies in the owner's inventory.
+    /// </summary>
     NotAllowed,
+
+    /// <summary>The amount is no whole number of at least 1 g; nothing changed.</summary>
+    InvalidAmount,
+
+    /// <summary>Done, and the owner's filament fell to 0 g: whether to delete it is up to them.</summary>
+    UsedUp,
 }
