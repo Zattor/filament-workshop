@@ -126,6 +126,12 @@ public sealed partial class TestInstance : IAsyncDisposable
     }
 
     /// <summary>
+    /// A bare client that follows no redirects and keeps no cookies, for looking at single responses
+    /// as a proxy in front of the instance would send and receive them.
+    /// </summary>
+    public HttpClient NewRawClient() => _factory.CreateDefaultClient();
+
+    /// <summary>
     /// The path of the invitation the instance wrote to its log when it started without any account.
     /// </summary>
     public string FirstInvitationPath()

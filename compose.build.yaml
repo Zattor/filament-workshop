@@ -1,0 +1,9 @@
+# Builds the image from this checkout instead of pulling it:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  app:
+    image: filament-workshop:local
+    build:
+      context: .
+      args:
+        VERSION: 0.0.0-local
