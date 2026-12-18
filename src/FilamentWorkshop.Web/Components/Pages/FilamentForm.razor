@@ -180,6 +180,11 @@
         }
     </div>
 
+    <div class="form-check mb-3">
+        <input id="hidden" type="checkbox" class="form-check-input" name="Input.Hidden" value="true" checked="@Input.Hidden" data-hide />
+        <label for="hidden" class="form-check-label">vor Freunden verbergen</label>
+    </div>
+
     <div class="mb-3">
         <label for="note" class="form-label">Notiz <span class="text-secondary" data-note-hint>(freiwillig, für Freunde sichtbar)</span></label>
         <textarea id="note" name="Input.Note" class="form-control" rows="2" maxlength="@FilamentRules.MaximumNoteLength">@Input.Note</textarea>
@@ -330,7 +335,8 @@
             Input.Unopened,
             remaining,
             Input.Note,
-            Input.CatalogId);
+            Input.CatalogId,
+            Input.Hidden);
 
         if (unreadable.Count > 0)
         {
@@ -428,6 +434,7 @@
                 Diameter = filament.DiameterMillimeters?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty,
                 NominalWeightGrams = filament.NominalWeightGrams.ToString(CultureInfo.InvariantCulture),
                 Unopened = filament.IsUnopened,
+                Hidden = filament.IsHidden,
                 RemainingGrams = filament.RemainingGrams.ToString(CultureInfo.InvariantCulture),
                 Note = filament.Note,
                 CatalogId = filament.CatalogId,
@@ -462,6 +469,9 @@
         public bool Unopened { get; set; }
 
         public string? RemainingGrams { get; set; }
+
+        /// <summary>Hidden from all friends; a fresh form starts with it unticked.</summary>
+        public bool Hidden { get; set; }
 
         public string? Note { get; set; }
 

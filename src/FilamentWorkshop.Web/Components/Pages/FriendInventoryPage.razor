@@ -1,0 +1,93 @@
+@page "/circle/{Id:guid}"
+@inject CircleService TheCircle
+@inject NavigationManager Navigation
+
+@if (inventory is null)
+{
+    @* Not a friend: the page for "not found" takes its place. *@
+    return;
+}
+
+<PageTitle>@inventory.Owner.UserName</PageTitle>
+
+<a href="circle" data-back>Zurück</a>
+
+<h1>@inventory.Owner.UserName</h1>
+
+@if (inventory.Filaments.Count == 0)
+{
+    @* The same sentence whatever the reason, so that the view gives none away. *@
+    <p data-empty>Kein Filament freigegeben.</p>
+}
+else
+{
+    <p data-summary>
+        @if (inventory.Filaments.Count == 1)
+        {
+            @($"1 Filament · {inventory.TotalRemainingGrams:N0} g")
+        }
+        else
+        {
+            @($"{inventory.Filaments.Count:N0} Filamente · {inventory.TotalRemainingGrams:N0} g")
+        }
+    </p>
+
+    <ul class="list-group">
+        @foreach (var filament in inventory.Filaments)
+        {
+            <li class="list-group-item d-flex align-items-center gap-3" data-filament>
+                <span class="color-dot" style="background-color: @filament.ColorValue" data-color-value></span>
+                <div class="flex-grow-1">
+                    <div>
+                        <strong data-manufacturer>@filament.Manufacturer</strong>
+                        <span class="ms-1" data-material>@filament.Material</span>
+                        @if (filament.ProductName is not null)
+                        {
+                            <span class="ms-1" data-product-name>@filament.ProductName</span>
+                        }
+                    </div>
+                    <div class="text-secondary">
+                        <span data-color-name>@filament.ColorName</span>
+                        @if (filament.DiameterMillimeters is { } diameter)
+                        {
+                            <span class="ms-1" data-diameter>@($"{diameter:0.00} mm")</span>
+                        }
+                        @if (filament.IsUnopened)
+                        {
+                            <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
+                        }
+                    </div>
+                    @if (filament.Note is not null)
+                    {
+                        <div class="small" data-note>@filament.Note</div>
+                    }
+                    <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@filament.RemainingPercent" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: @filament.RemainingPercent%"></div>
+                    </div>
+                </div>
+                <div class="text-end text-nowrap" data-amount>@($"{filament.RemainingGrams:N0} g von {filament.NominalWeightGrams:N0} g")</div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private FriendInventory? inventory;
+
+    /// <summary>The friend whose inventory is shown.</summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        inventory = await TheCircle.GetFriendInventoryAsync(HttpContext.User.AccountId(), Id);
+        if (inventory is null)
+        {
+            // The viewer themself, or nobody of the instance.
+            Navigation.NotFound();
+        }
+    }
+}

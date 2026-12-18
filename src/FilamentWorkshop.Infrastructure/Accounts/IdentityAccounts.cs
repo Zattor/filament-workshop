@@ -1,4 +1,5 @@
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,11 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
 
     public async Task<IReadOnlyList<AccountListing>> ListAsync() => await users.Users
         .Select(user => new AccountListing(user.Id, user.UserName!, user.Email!, user.IsOperator))
+        .ToListAsync();
+
+    public async Task<IReadOnlyList<Friend>> ListFriendsAsync(Guid accountId) => await users.Users
+        .Where(user => user.Id != accountId)
+        .Select(user => new Friend(user.Id, user.UserName!))
         .ToListAsync();
 
     public async Task<SignInResult> SignInAsync(string email, string password)

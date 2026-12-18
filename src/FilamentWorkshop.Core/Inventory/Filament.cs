@@ -41,6 +41,11 @@ public sealed class Filament
     /// <summary>Still in its original packaging (ungeöffnet), and so full. A full filament may be opened all the same.</summary>
     public required bool IsUnopened { get; set; }
 
+    /// <summary>
+    /// Hidden (verborgen): no friend sees the filament, whatever the owner shares. A new filament is not hidden.
+    /// </summary>
+    public bool IsHidden { get; set; }
+
     /// <summary>Free text that friends can read.</summary>
     public string? Note { get; set; }
 
@@ -63,6 +68,7 @@ public sealed class Filament
         NominalWeightGrams = NominalWeightGrams,
         RemainingGrams = RemainingGrams,
         IsUnopened = IsUnopened,
+        IsHidden = IsHidden,
         Note = Note,
         CatalogId = CatalogId,
     };

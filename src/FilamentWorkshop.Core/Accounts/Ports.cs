@@ -1,3 +1,5 @@
+using FilamentWorkshop.Core.Circle;
+
 namespace FilamentWorkshop.Core.Accounts;
 
 public interface IInvitationRepository
@@ -46,6 +48,9 @@ public interface IAccounts
     Task<IReadOnlyList<AccountProblem>> ChangePasswordAsync(Guid accountId, string currentPassword, string newPassword);
 
     Task<IReadOnlyList<AccountListing>> ListAsync();
+
+    /// <summary>Every account but the given one, by user name alone; in no particular order.</summary>
+    Task<IReadOnlyList<Friend>> ListFriendsAsync(Guid accountId);
 
     /// <summary>Signs the current device in; other devices of the account stay signed in.</summary>
     Task<SignInResult> SignInAsync(string email, string password);
