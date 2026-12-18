@@ -8,6 +8,7 @@ using FilamentWorkshop.Infrastructure;
 using FilamentWorkshop.Web;
 using FilamentWorkshop.Web.Components;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 
 // Numbers and dates are German, whatever the host or the browser prefers.
 var german = CultureInfo.GetCultureInfo("de-DE");
@@ -54,6 +55,14 @@ builder.Services.AddRequestLocalization(options =>
     options.SetDefaultCulture(german.Name);
     options.RequestCultureProviders.Clear();
 });
+// The instance speaks plain HTTP and sits behind a proxy that ends HTTPS. Its port is reachable only from the proxy
+// (Caddy in the same Compose project, or the operator's own), whose address is not known in advance.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddCascadingAuthenticationState();
 // Static server rendering throughout; only the search with suggestions is interactive (ADR 0003).
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -92,6 +101,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
 }
 
+app.UseForwardedHeaders();
 app.UseRequestLocalization();
 if (!app.Environment.IsDevelopment())
 {

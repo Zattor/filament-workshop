@@ -7,3 +7,6 @@ obj/
 
 # Local data directory of the instance (SQLite file)
 /src/FilamentWorkshop.Web/data/
+
+# Settings of a local instance run with Docker Compose
+.env

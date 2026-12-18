@@ -17,6 +17,7 @@ public static class OperatorCommands
           backup                           Back the database up now.
           reset-operator-password          Print a reset link with which the operator sets a new password.
           transfer-operator <user name>    Make the user with this user name the operator.
+          health-check                     Ask the running instance whether it is healthy (for the container's healthcheck).
         Without a command, the application starts the instance.
         """;
 
@@ -41,6 +42,8 @@ public static class OperatorCommands
                 return BackUp(configuration, dataDirectory);
             case ["reset-operator-password"]:
                 return await WithAccountsAsync(configuration, dataDirectory, ResetOperatorPasswordAsync);
+            case ["health-check"]:
+                return await CheckHealthAsync(configuration);
             case ["transfer-operator", var userName]:
                 return await WithAccountsAsync(configuration, dataDirectory, (accounts, _) => TransferOperatorAsync(accounts, userName));
             default:
@@ -60,6 +63,28 @@ public static class OperatorCommands
 
         Console.WriteLine($"Backed up the database to {path}.");
         return 0;
+    }
+
+    /// <summary>
+    /// Asks the instance in the same container for its state. The runtime image has neither a shell nor curl,
+    /// so the healthcheck of the container runs this command instead.
+    /// </summary>
+    private static async Task<int> CheckHealthAsync(IConfiguration configuration)
+    {
+        var port = configuration["ASPNETCORE_HTTP_PORTS"]?.Split([';', ','], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "8080";
+        var url = configuration["HealthCheckUrl"] ?? $"http://localhost:{port}/health";
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        try
+        {
+            using var response = await client.GetAsync(url);
+            Console.WriteLine($"{url} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+            return response.IsSuccessStatusCode ? 0 : 1;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            Console.Error.WriteLine($"{url} did not answer: {exception.Message}");
+            return 1;
+        }
     }
 
     private static async Task<int> ResetOperatorPasswordAsync(AccountService accounts, PublicAddress address)
