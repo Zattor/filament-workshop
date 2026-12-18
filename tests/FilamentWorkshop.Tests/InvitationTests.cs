@@ -10,9 +10,10 @@ public class InvitationTests
         await using var instance = TestInstance.Start();
         instance.Clock.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMinutes(1));
 
-        var page = await instance.NewBrowser().RedeemInvitationAsync(instance.FirstInvitationPath(), TestUser.Anna);
+        var browser = instance.NewBrowser();
+        await browser.RedeemInvitationAsync(instance.FirstInvitationPath(), TestUser.Anna);
 
-        Assert.Contains("anna", page.Text("[data-account]"));
+        Assert.Contains("anna", await browser.AccountLineAsync());
     }
 
     [Fact]
@@ -106,9 +107,9 @@ public class InvitationTests
         Assert.Equal("Das Passwort braucht mindestens 10 Zeichen.", refused.Text(".validation-message"));
         Assert.Equal(string.Empty, refused.Document.QuerySelector("input[type=password]")!.GetAttribute("value") ?? string.Empty);
 
-        var accepted = await browser.RedeemInvitationAsync(path, TestUser.Anna with { Password = "aaaaaaaaaa" });
+        await browser.RedeemInvitationAsync(path, TestUser.Anna with { Password = "aaaaaaaaaa" });
 
-        Assert.Contains("anna", accepted.Text("[data-account]"));
+        Assert.Contains("anna", await browser.AccountLineAsync());
     }
 
     [Fact]
@@ -149,8 +150,8 @@ public class InvitationTests
         Assert.Equal("Diesen Nutzernamen hat schon jemand.", page.Text("[role=alert]"));
 
         // The refused attempt has not used up the invitation.
-        var second = await browser.RedeemInvitationAsync(path, TestUser.Ben);
-        Assert.Contains("ben", second.Text("[data-account]"));
+        await browser.RedeemInvitationAsync(path, TestUser.Ben);
+        Assert.Contains("ben", await browser.AccountLineAsync());
     }
 
     [Fact]
@@ -158,10 +159,10 @@ public class InvitationTests
     {
         await using var instance = TestInstance.Start();
 
-        var page = await instance.NewBrowser().RedeemInvitationAsync(
-            instance.FirstInvitationPath(), TestUser.Anna with { UserName = "Jörg Müller" });
+        var browser = instance.NewBrowser();
+        await browser.RedeemInvitationAsync(instance.FirstInvitationPath(), TestUser.Anna with { UserName = "Jörg Müller" });
 
-        Assert.Contains("Jörg Müller", page.Text("[data-account]"));
+        Assert.Contains("Jörg Müller", await browser.AccountLineAsync());
     }
 
     private static Task<Page> Submit(Browser browser, Page form, TestUser user) => browser.SubmitFormAsync(

@@ -75,6 +75,9 @@ app.UseAntiforgery();
 
 app.MapStaticAssets().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
+
+// The instance opens on the inventory.
+app.MapGet("/", () => Results.Redirect("/inventory"));
 app.MapRazorComponents<App>();
 
 await app.RunAsync();

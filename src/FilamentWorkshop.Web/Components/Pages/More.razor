@@ -1,17 +1,43 @@
 @page "/more"
 @inject AccountService Accounts
+@inject InstanceClock Clock
 @inject NavigationManager Navigation
 
 <PageTitle>Mehr</PageTitle>
 
 <h1>Mehr</h1>
 
+<p data-account>
+    @if (isOperator)
+    {
+        <text>Du bist als <strong>@HttpContext.User.Identity!.Name</strong> angemeldet und Betreiber dieser Instanz.</text>
+    }
+    else
+    {
+        <text>Du bist als <strong>@HttpContext.User.Identity!.Name</strong> angemeldet.</text>
+    }
+</p>
+
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync" data-sign-out>
     <AntiforgeryToken />
     <button type="submit" class="btn btn-outline-secondary">Abmelden</button>
 </form>
 
+<p class="text-secondary small mt-4">Heute ist <time datetime="@today.ToString("O")">@today.ToString("D")</time>.</p>
+
 @code {
+    private DateOnly today;
+    private bool isOperator;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        today = Clock.Today;
+        isOperator = await Accounts.IsOperatorAsync(HttpContext.User.AccountId());
+    }
+
     private async Task SignOutAsync()
     {
         await Accounts.SignOutAsync();

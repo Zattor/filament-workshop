@@ -26,9 +26,9 @@ public class FirstStartTests
 
         var page = await browser.RedeemInvitationAsync(instance.FirstInvitationPath(), TestUser.Anna);
 
-        Assert.Equal("/", page.Url.AbsolutePath);
-        Assert.Contains("anna", page.Text("[data-account]"));
-        Assert.Contains("Betreiber", page.Text("[data-account]"));
+        Assert.Equal("/inventory", page.Url.AbsolutePath);
+        Assert.Contains("anna", await browser.AccountLineAsync());
+        Assert.Contains("Betreiber", await browser.AccountLineAsync());
     }
 
     [Fact]
@@ -39,9 +39,8 @@ public class FirstStartTests
 
         var ben = await instance.SignUpAsync(TestUser.Ben);
 
-        var page = await ben.GetAsync("/");
-        Assert.Contains("ben", page.Text("[data-account]"));
-        Assert.DoesNotContain("Betreiber", page.Text("[data-account]"));
+        Assert.Contains("ben", await ben.AccountLineAsync());
+        Assert.DoesNotContain("Betreiber", await ben.AccountLineAsync());
     }
 
     [Fact]
@@ -56,8 +55,9 @@ public class FirstStartTests
         Assert.NotEqual(firstPath, secondPath);
         var stale = await instance.NewBrowser().GetAsync(firstPath);
         Assert.Null(stale.Document.QuerySelector("form"));
-        var page = await instance.NewBrowser().RedeemInvitationAsync(secondPath, TestUser.Anna);
-        Assert.Contains("Betreiber", page.Text("[data-account]"));
+        var browser = instance.NewBrowser();
+        await browser.RedeemInvitationAsync(secondPath, TestUser.Anna);
+        Assert.Contains("Betreiber", await browser.AccountLineAsync());
     }
 
     [Fact]

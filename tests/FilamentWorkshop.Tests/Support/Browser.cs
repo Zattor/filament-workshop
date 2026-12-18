@@ -84,7 +84,10 @@ public sealed class Browser(Func<HttpClient> connect)
         return await SubmitFormAsync(page, "form", ("Input.Email", email), ("Input.Password", password));
     }
 
-    public async Task<Page> SignOutAsync() => await SubmitFormAsync(await GetAsync("/"), "form[data-sign-out]");
+    public async Task<Page> SignOutAsync() => await SubmitFormAsync(await GetAsync("/more"), "form[data-sign-out]");
+
+    /// <summary>What the instance says about who is signed in in this browser, or null if nobody is.</summary>
+    public async Task<string?> AccountLineAsync() => (await GetAsync("/more")).Text("[data-account]");
 
     private static bool IsSent(IElement control) => control switch
     {

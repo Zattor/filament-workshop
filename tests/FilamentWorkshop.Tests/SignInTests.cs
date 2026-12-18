@@ -21,8 +21,8 @@ public class SignInTests
 
         var afterSignIn = await browser.SignInAsync(TestUser.Anna);
 
-        Assert.Equal("/", afterSignIn.Url.AbsolutePath);
-        Assert.Contains("anna", afterSignIn.Text("[data-account]"));
+        Assert.Equal("/inventory", afterSignIn.Url.AbsolutePath);
+        Assert.Contains("anna", await browser.AccountLineAsync());
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class SignInTests
 
         instance.Clock.Advance(TimeSpan.FromMinutes(6));
 
-        Assert.Equal("/", (await browser.SignInAsync(TestUser.Anna)).Url.AbsolutePath);
+        Assert.Equal("/inventory", (await browser.SignInAsync(TestUser.Anna)).Url.AbsolutePath);
     }
 
     [Fact]
@@ -66,12 +66,12 @@ public class SignInTests
         var phone = await instance.SignInOperatorAsync();
         var laptop = await instance.SignInOperatorAsync();
 
-        Assert.Contains("anna", (await phone.GetAsync("/")).Text("[data-account]"));
-        Assert.Contains("anna", (await laptop.GetAsync("/")).Text("[data-account]"));
+        Assert.Contains("anna", await phone.AccountLineAsync());
+        Assert.Contains("anna", await laptop.AccountLineAsync());
 
         await laptop.SignOutAsync();
 
-        Assert.Contains("anna", (await phone.GetAsync("/")).Text("[data-account]"));
+        Assert.Contains("anna", await phone.AccountLineAsync());
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class SignInTests
         for (var visit = 1; visit <= 3; visit++)
         {
             instance.Clock.Advance(TimeSpan.FromDays(80));
-            Assert.Equal("/", (await browser.GetAsync("/")).Url.AbsolutePath);
+            Assert.Equal("/inventory", (await browser.GetAsync("/")).Url.AbsolutePath);
         }
     }
 
@@ -106,7 +106,7 @@ public class SignInTests
 
         await instance.RestartAsync();
 
-        Assert.Equal("/", (await browser.GetAsync("/")).Url.AbsolutePath);
+        Assert.Equal("/inventory", (await browser.GetAsync("/")).Url.AbsolutePath);
     }
 
     [Theory]
@@ -163,7 +163,7 @@ public class SignInTests
             TestUser.Anna.Email, TestUser.Anna.Password, "/login?ReturnUrl=" + Uri.EscapeDataString(returnUrl));
 
         Assert.Equal("localhost", page.Url.Host);
-        Assert.Equal("/", page.Url.AbsolutePath);
+        Assert.Equal("/inventory", page.Url.AbsolutePath);
     }
 
     [Fact]
