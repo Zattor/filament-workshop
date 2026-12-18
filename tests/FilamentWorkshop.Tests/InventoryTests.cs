@@ -41,7 +41,7 @@ public class InventoryTests
         var form = await browser.GetAsync("/inventory/new");
 
         Assert.Equal(
-            ["Hersteller", "Material", "Produktbezeichnung (freiwillig)", "Farbname", "Durchmesser", "Nenngewicht in g", "Anzahl", "ungeöffnet", "Restmenge in g", "Notiz (für Freunde sichtbar)"],
+            ["Hersteller", "Material", "Produktbezeichnung (freiwillig)", "Farbname", "Durchmesser (freiwillig)", "Nenngewicht in g", "Anzahl", "ungeöffnet", "Restmenge in g", "Notiz (freiwillig, für Freunde sichtbar)"],
             form.Document.QuerySelectorAll("form label[for]").Select(label => label.TextContent.Trim()));
         Assert.Equal("Farbwert", form.Text("form legend"));
         Assert.Equal("1.75", Value(form, "Input.Diameter"));
@@ -120,6 +120,53 @@ public class InventoryTests
         var form = await AddSomeFilamentAsync(browser, ("Input.NominalWeightGrams", nominalWeight));
 
         Assert.Equal(["Gib das Nenngewicht in ganzen Gramm an, von 1 bis 50.000."], Messages(form));
+    }
+
+    [Fact]
+    public async Task A_tone_of_ones_own_that_is_not_sent_is_no_colour_value()
+    {
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+        var form = await browser.GetAsync("/inventory/new");
+        form.Document.QuerySelector("[name='Input.CustomColorValue']")!.Remove();
+
+        var refused = await browser.SubmitFormAsync(form, "form",
+            ("Input.Manufacturer", "Prusament"), ("Input.Material", "PLA"), ("Input.ColorName", "Grau"), ("Input.Color", "custom"));
+
+        Assert.Equal(["Wähle einen Farbwert."], Messages(refused));
+        Assert.Empty(Rows(await browser.GetAsync("/inventory")));
+    }
+
+    [Theory]
+    [InlineData("5", "1")]
+    [InlineData("0", "0")]
+    [InlineData("994", "99")]
+    [InlineData("996", "100")]
+    public async Task The_bar_shows_a_sliver_for_any_remaining_amount_above_nothing(string remaining, string percent)
+    {
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+
+        var saved = await AddSomeFilamentAsync(browser, ("Input.Unopened", "false"), ("Input.RemainingGrams", remaining));
+
+        var bar = Assert.Single(Rows(saved)).QuerySelector("[role=progressbar]")!;
+        Assert.Equal(percent, bar.GetAttribute("aria-valuenow"));
+        Assert.Contains($"width: {percent}%", bar.FirstElementChild!.GetAttribute("style"));
+    }
+
+    [Theory]
+    [InlineData("Input.RemainingGrams", "halb", "Gib die Restmenge in ganzen Gramm an, von 0 bis zum Nenngewicht.")]
+    [InlineData("Input.Diameter", "dick", "Wähle 1,75 mm oder 2,85 mm.")]
+    public async Task What_cannot_be_read_is_refused_even_where_the_form_would_not_ask(string field, string value, string message)
+    {
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+
+        var refused = await AddSomeFilamentAsync(browser, (field, value));
+
+        Assert.Equal([message], Messages(refused));
+        Assert.Null(refused.Document.QuerySelector("[data-remaining-field][hidden] .validation-message"));
+        Assert.Empty(Rows(await browser.GetAsync("/inventory")));
     }
 
     [Theory]

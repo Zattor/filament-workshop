@@ -1,5 +1,4 @@
 @page "/inventory"
-@using System.Security.Claims
 @inject InventoryService Inventory
 
 <PageTitle>Bestand</PageTitle>
@@ -45,7 +44,6 @@ else
     <ul class="list-group">
         @foreach (var filament in filaments)
         {
-            var percent = filament.RemainingGrams * 100 / filament.NominalWeightGrams;
             <li class="list-group-item d-flex align-items-center gap-3" data-filament>
                 <span class="color-dot" style="background-color: @filament.ColorValue" data-color-value></span>
                 <div class="flex-grow-1">
@@ -64,8 +62,8 @@ else
                             <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
                         }
                     </div>
-                    <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100">
-                        <div class="progress-bar" style="width: @percent%"></div>
+                    <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@filament.RemainingPercent" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: @filament.RemainingPercent%"></div>
                     </div>
                 </div>
                 <div class="text-end text-nowrap" data-amount>@($"{filament.RemainingGrams:N0} g von {filament.NominalWeightGrams:N0} g")</div>
@@ -88,7 +86,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         inventory = await Inventory.GetInventoryAsync(
-            Guid.Parse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!), Material = string.IsNullOrEmpty(Material) ? null : Material);
+            HttpContext.User.AccountId(), Material = string.IsNullOrEmpty(Material) ? null : Material);
         filaments = inventory.Filaments;
     }
 

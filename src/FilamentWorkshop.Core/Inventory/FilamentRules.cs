@@ -35,7 +35,8 @@ public static class FilamentRules
     public static readonly IReadOnlyList<decimal> DiametersMillimeters = [1.75m, 2.85m];
 
     /// <summary>Expects texts trimmed and the colour value in lower case.</summary>
-    public static IReadOnlyList<FilamentProblem> Check(NewFilament filament, int count)
+    /// <param name="count">How many filaments are asked for; null if no number was stated.</param>
+    public static IReadOnlyList<FilamentProblem> Check(NewFilament filament, int? count)
     {
         var problems = new List<FilamentProblem>();
         void Require(bool rule, FilamentProblem otherwise)
@@ -66,7 +67,7 @@ public static class FilamentRules
         if (count > 1)
         {
             Require(
-                filament.IsUnopened && (filament.RemainingGrams ?? filament.NominalWeightGrams) == filament.NominalWeightGrams,
+                filament.IsUnopened && (filament.RemainingGrams is null || filament.RemainingGrams == filament.NominalWeightGrams),
                 FilamentProblem.SeveralNotUnopenedAndFull);
         }
         else

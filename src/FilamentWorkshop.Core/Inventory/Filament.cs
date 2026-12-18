@@ -30,6 +30,14 @@ public sealed class Filament
     /// <summary>The remaining amount (Restmenge) in grams, between 0 and the nominal weight.</summary>
     public required int RemainingGrams { get; set; }
 
+    /// <summary>
+    /// The remaining amount as a part of the nominal weight, in whole percent. Anything above
+    /// 0 g counts as at least 1, so that a bar drawn from it never looks empty while something is left.
+    /// </summary>
+    public int RemainingPercent => RemainingGrams <= 0
+        ? 0
+        : Math.Clamp((int)Math.Round(100m * RemainingGrams / NominalWeightGrams), 1, 100);
+
     /// <summary>Still in its original packaging (ungeöffnet); says nothing about the remaining amount.</summary>
     public required bool IsUnopened { get; set; }
 

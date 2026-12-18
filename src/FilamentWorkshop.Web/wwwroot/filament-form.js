@@ -9,10 +9,11 @@ document.addEventListener('input', event => {
     const changed = event.target;
     if (changed.matches('[data-color-name]')) {
         // Suggest the name of the palette colour, unless the user has written one of their own.
+        // A name that is one of the palette's was suggested, also on a page the server sent back.
         const name = form.querySelector('[data-color-name-field]');
-        if (name.value === '' || name.value === name.dataset.suggested) {
+        const suggestions = [...form.querySelectorAll('[data-color-name]')].map(color => color.dataset.colorName);
+        if (name.value === '' || suggestions.includes(name.value)) {
             name.value = changed.dataset.colorName;
-            name.dataset.suggested = name.value;
         }
     } else if (changed.matches('[data-custom-color-value]')) {
         form.querySelector('[data-custom-color]').checked = true;
@@ -33,6 +34,10 @@ document.addEventListener('input', event => {
     const asksForRemaining = !several && !unopened.checked;
     form.querySelector('[data-remaining-field]').hidden = !asksForRemaining;
     remaining.disabled = !asksForRemaining;
+    if (changed === unopened && asksForRemaining && remaining.value === '') {
+        // An opened filament starts out full, like an unopened one.
+        remaining.value = form.querySelector('[data-nominal-weight]').value;
+    }
 });
 
 // "Unopened" is fixed while several filaments are asked for.

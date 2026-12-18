@@ -38,7 +38,7 @@
     protected override async Task OnInitializedAsync()
     {
         today = Clock.Today;
-        isOperator = await Accounts.IsOperatorAsync(Guid.Parse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+        isOperator = await Accounts.IsOperatorAsync(HttpContext.User.AccountId());
     }
 
     private async Task SignOutAsync()
