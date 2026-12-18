@@ -1,2 +1,9 @@
 .claude/worktrees/
 .claude/settings.local.json
+
+# .NET build output
+bin/
+obj/
+
+# Local data directory of the instance (SQLite file)
+/src/FilamentWorkshop.Web/data/

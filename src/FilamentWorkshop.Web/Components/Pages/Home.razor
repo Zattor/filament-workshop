@@ -1,0 +1,16 @@
+@page "/"
+@inject InstanceClock Clock
+
+<PageTitle>Filamentverwaltung</PageTitle>
+
+<h1>Filamentverwaltung</h1>
+
+<p>Hier verwaltest du deinen Bestand an Filamenten und siehst, was deine Freunde für dich freigegeben haben.</p>
+
+<p>Heute ist <time datetime="@today.ToString("O")">@today.ToString("D")</time>.</p>
+
+@code {
+    private DateOnly today;
+
+    protected override void OnInitialized() => today = Clock.Today;
+}

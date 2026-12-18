@@ -1,0 +1,94 @@
+using System.Net;
+using AngleSharp.Dom;
+using AngleSharp.Html.Dom;
+using AngleSharp.Html.Parser;
+
+namespace FilamentWorkshop.Tests.Support;
+
+/// <summary>
+/// Talks to the instance the way a browser does: requests pages, reads them as HTML
+/// and submits the forms found on them.
+/// </summary>
+public sealed class Browser(HttpClient client)
+{
+    private static readonly HtmlParser Parser = new();
+
+    public async Task<Page> GetAsync(string path) => await ReadAsync(await client.GetAsync(path));
+
+    /// <summary>
+    /// Submits the form matching <paramref name="formSelector"/> on <paramref name="page"/>.
+    /// Fields already in the form (hidden ones such as the antiforgery token included) are
+    /// sent as they are; <paramref name="fields"/> overrides them by name.
+    /// </summary>
+    public async Task<Page> SubmitFormAsync(Page page, string formSelector, params (string Name, string Value)[] fields)
+    {
+        if (page.Document.QuerySelector(formSelector) is not IHtmlFormElement form)
+        {
+            throw new InvalidOperationException($"No form matches '{formSelector}' on {page.Url}.");
+        }
+
+        var values = new List<KeyValuePair<string, string>>();
+        foreach (var control in form.QuerySelectorAll("input[name]:not([disabled]), select[name]:not([disabled]), textarea[name]:not([disabled])"))
+        {
+            var name = control.GetAttribute("name")!;
+            if (fields.Any(field => field.Name == name) || !IsSent(control))
+            {
+                continue;
+            }
+
+            values.Add(new(name, ValueOf(control)));
+        }
+
+        foreach (var (name, value) in fields)
+        {
+            if (form.QuerySelector($"[name='{name}']") is null)
+            {
+                throw new InvalidOperationException($"The form '{formSelector}' on {page.Url} has no field '{name}'.");
+            }
+
+            values.Add(new(name, value));
+        }
+
+        // Relative actions resolve against <base href>, as Blazor pages set one.
+        var baseUrl = new Uri(page.Url, page.Document.QuerySelector("base[href]")?.GetAttribute("href") ?? string.Empty);
+        var target = form.GetAttribute("action") is { } action ? new Uri(baseUrl, action) : page.Url;
+        if (string.Equals(form.GetAttribute("method"), "post", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ReadAsync(await client.PostAsync(target, new FormUrlEncodedContent(values)));
+        }
+
+        var query = await new FormUrlEncodedContent(values).ReadAsStringAsync();
+        return await ReadAsync(await client.GetAsync(new UriBuilder(target) { Query = query }.Uri));
+    }
+
+    private static bool IsSent(IElement control) => control switch
+    {
+        IHtmlInputElement { Type: "checkbox" or "radio" } input => input.IsChecked,
+        IHtmlInputElement { Type: "submit" or "button" or "reset" or "image" or "file" } => false,
+        _ => true,
+    };
+
+    private static string ValueOf(IElement control) => control switch
+    {
+        IHtmlInputElement input => input.Value,
+        IHtmlSelectElement select => select.Value ?? string.Empty,
+        IHtmlTextAreaElement textArea => textArea.Value,
+        _ => string.Empty,
+    };
+
+    private static async Task<Page> ReadAsync(HttpResponseMessage response)
+    {
+        using (response)
+        {
+            var html = await response.Content.ReadAsStringAsync();
+            return new Page(response.RequestMessage!.RequestUri!, response.StatusCode, await Parser.ParseDocumentAsync(html));
+        }
+    }
+}
+
+/// <summary>A page as the browser received it, after following redirects.</summary>
+public sealed record Page(Uri Url, HttpStatusCode Status, IHtmlDocument Document)
+{
+    /// <summary>The visible text of the first element matching the selector, or null.</summary>
+    public string? Text(string selector) => Document.QuerySelector(selector)?.TextContent.Trim();
+}

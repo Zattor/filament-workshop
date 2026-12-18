@@ -1,0 +1,4 @@
+/* The app is made for phones; on wide screens the content keeps a readable width. */
+main {
+    max-width: 40rem;
+}

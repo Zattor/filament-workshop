@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FilamentWorkshop.Core\FilamentWorkshop.Core.csproj" />
+    <ProjectReference Include="..\FilamentWorkshop.Infrastructure\FilamentWorkshop.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,7 @@
+h1:focus {
+    outline: none;
+}
+
+.validation-message {
+    color: var(--bs-form-invalid-color);
+}

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FilamentWorkshop.Core/FilamentWorkshop.Core.csproj" />
+    <Project Path="src/FilamentWorkshop.Infrastructure/FilamentWorkshop.Infrastructure.csproj" />
+    <Project Path="src/FilamentWorkshop.Web/FilamentWorkshop.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FilamentWorkshop.Tests/FilamentWorkshop.Tests.csproj" />
+  </Folder>
+</Solution>

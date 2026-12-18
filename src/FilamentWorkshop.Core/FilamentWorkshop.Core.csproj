@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core must stay free of project references; ArchitectureTests enforces it. -->
+
+</Project>
