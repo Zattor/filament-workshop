@@ -108,6 +108,8 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 // The instance opens on the inventory.
 app.MapGet("/", () => Results.Redirect("/inventory"));
+
+app.MapInventoryExport();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();
