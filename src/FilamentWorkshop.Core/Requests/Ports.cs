@@ -10,6 +10,9 @@ public interface IRequestRepository
     /// <summary>The requester's running request for the filament, if there is one.</summary>
     Task<Request?> FindRunningAsync(Guid requesterId, Guid filamentId);
 
+    /// <summary>The requests handed over for any of the given filaments: at most one per filament, which is lent for it.</summary>
+    Task<IReadOnlyList<Request>> ListHandedOverAsync(IReadOnlyCollection<Guid> filamentIds);
+
     /// <summary>Every request the user takes part in, on either side, the last changed first.</summary>
     Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId);
 

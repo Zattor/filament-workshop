@@ -112,7 +112,11 @@ public sealed class RequestService(
         var view = View(request, side, await UserNamesAsync(userId));
         if (side == Party.Owner && request.FilamentId is { } filamentId && await filaments.FindAsync(request.OwnerId, filamentId) is { } filament)
         {
-            view = view with { OwnRemainingGrams = filament.RemainingGrams };
+            view = view with
+            {
+                OwnRemainingGrams = filament.RemainingGrams,
+                IsFilamentLentElsewhere = view.CanHandOver && await HandedOverForAsync(filamentId) is { } lending && lending.Id != request.Id,
+            };
         }
 
         return view;
@@ -132,10 +136,77 @@ public sealed class RequestService(
         TransitionAsync(requesterId, requestId, RequestTransition.Withdraw, _ => { });
 
     /// <summary>
+    /// Hands the filament of an accepted request over: it is lent to the requester until it is back and stays
+    /// in the owner's inventory. Refused while it is lent for another request.
+    /// </summary>
+    public Task<TransitionOutcome> HandOverAsync(Guid ownerId, Guid requestId) =>
+        TransitionAsync(ownerId, requestId, RequestTransition.HandOver, async request =>
+            request.FilamentId is not { } filamentId || await filaments.FindAsync(request.OwnerId, filamentId) is null
+                ? TransitionOutcome.NotAllowed
+                : await HandedOverForAsync(filamentId) is not null
+                    ? TransitionOutcome.FilamentLent
+                    : TransitionOutcome.Done);
+
+    /// <summary>
+    /// Takes a lent filament back: what was used comes off its remaining amount, which never falls below 0 g,
+    /// and it is no longer unopened.
+    /// </summary>
+    /// <param name="usedGrams">What was used of it; 0 or more.</param>
+    public async Task<ReturnResult> ReturnAsync(Guid ownerId, Guid requestId, int usedGrams)
+    {
+        if (usedGrams < 0)
+        {
+            return new(TransitionOutcome.InvalidAmount);
+        }
+
+        Guid? usedUp = null;
+        var outcome = await TransitionAsync(ownerId, requestId, RequestTransition.Return, async request =>
+        {
+            // A filament deleted meanwhile leaves nothing to take back but the request.
+            if (request.FilamentId is { } filamentId && await filaments.FindAsync(request.OwnerId, filamentId) is { } filament)
+            {
+                var before = filament.RemainingGrams;
+                filament.SetRemaining(Math.Max(0, before - usedGrams));
+                filament.IsUnopened = false;
+                await filaments.SaveChangesAsync();
+                usedUp = before > 0 && filament.RemainingGrams == 0 ? filament.Id : null;
+            }
+
+            return TransitionOutcome.Done;
+        });
+        return new(outcome, outcome == TransitionOutcome.Done ? usedUp : null);
+    }
+
+    /// <summary>The owner's filaments that are lent, each with the user name of whom it is lent to.</summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> LentToAsync(Guid ownerId, IReadOnlyCollection<Guid> filamentIds)
+    {
+        var names = await UserNamesAsync(ownerId);
+        return (await requests.ListHandedOverAsync(filamentIds))
+            .Where(request => request.OwnerId == ownerId && request.FilamentId is not null)
+            .ToDictionary(request => request.FilamentId!.Value, request => names.GetValueOrDefault(request.RequesterId, string.Empty));
+    }
+
+    /// <summary>The request the filament is lent for, if it is lent.</summary>
+    private async Task<Request?> HandedOverForAsync(Guid filamentId) =>
+        (await requests.ListHandedOverAsync([filamentId])).FirstOrDefault();
+
+    /// <summary>A transition whose effect never refuses.</summary>
+    private Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Action<Request> effect) =>
+        TransitionAsync(userId, requestId, transition, request =>
+        {
+            effect(request);
+            return Task.FromResult(TransitionOutcome.Done);
+        });
+
+    /// <summary>
     /// The one way a request moves on: by a row of the table of transitions, taken by the side that row
     /// names, with the effect that row has. Refused if the table does not allow it.
     /// </summary>
-    private async Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Action<Request> effect)
+    /// <param name="effect">
+    /// Brings about what the row says, or refuses with an outcome other than <see cref="TransitionOutcome.Done"/>,
+    /// having changed nothing; the request then stays as it was.
+    /// </param>
+    private async Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Func<Request, Task<TransitionOutcome>> effect)
     {
         var (outcome, events) = await unitOfWork.InTransactionAsync(async () =>
         {
@@ -149,7 +220,11 @@ public sealed class RequestService(
                 return (TransitionOutcome.NotAllowed, NoEvents);
             }
 
-            effect(request);
+            if (await effect(request) is not TransitionOutcome.Done and var refused)
+            {
+                return (refused, NoEvents);
+            }
+
             var entered = await EnterAsync(request, transition.To, side);
             await requests.SaveChangesAsync();
             return (TransitionOutcome.Done, entered);
