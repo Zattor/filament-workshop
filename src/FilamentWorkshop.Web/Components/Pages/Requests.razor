@@ -1,7 +1,40 @@
 @page "/requests"
+@inject RequestService TheRequests
 
 <PageTitle>Anfragen</PageTitle>
 
 <h1>Anfragen</h1>
 
-<p>Hier ist noch nichts zu sehen.</p>
+<section class="mb-4" data-to-you>
+    <h2 class="h5">An dich</h2>
+    @if (lists.AsOwner.Count == 0)
+    {
+        <p class="text-secondary">Niemand hat dich bisher etwas angefragt.</p>
+    }
+    else
+    {
+        <RequestList Requests="lists.AsOwner" />
+    }
+</section>
+
+<section data-from-you>
+    <h2 class="h5">Von dir</h2>
+    @if (lists.AsRequester.Count == 0)
+    {
+        <p class="text-secondary">Du hast noch nichts angefragt. Tippe im Bestand eines Freundes auf ein Filament, um es anzufragen.</p>
+    }
+    else
+    {
+        <RequestList Requests="lists.AsRequester" />
+    }
+</section>
+
+@code {
+    private RequestLists lists = new([], []);
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync() =>
+        lists = await TheRequests.ListAsync(HttpContext.User.AccountId());
+}

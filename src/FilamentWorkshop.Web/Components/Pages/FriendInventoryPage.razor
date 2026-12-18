@@ -1,5 +1,7 @@
 @page "/circle/{Id:guid}"
+@page "/circle/{Id:guid}/{FilamentId:guid}"
 @inject CircleService TheCircle
+@inject RequestService Requests
 @inject NavigationManager Navigation
 
 @if (inventory is null)
@@ -32,10 +34,11 @@ else
         }
     </p>
 
-    <ul class="list-group">
+    <div class="list-group">
         @foreach (var filament in inventory.Filaments)
         {
-            <li class="list-group-item d-flex align-items-center gap-3" data-filament>
+            @* A tap opens the sheet to request this filament; the list stays beneath it. *@
+            <a href="@($"circle/{inventory.Owner.Id}/{filament.Id}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3" data-filament>
                 <span class="color-dot" style="background-color: @filament.ColorValue" data-color-value></span>
                 <div class="flex-grow-1">
                     <div>
@@ -66,17 +69,28 @@ else
                     </div>
                 </div>
                 <div class="text-end text-nowrap" data-amount>@($"{filament.RemainingGrams:N0} g von {filament.NominalWeightGrams:N0} g")</div>
-            </li>
+            </a>
         }
-    </ul>
+    </div>
+}
+
+@if (sheetFilament is not null)
+{
+    <RequestSheet Owner="inventory.Owner" Filament="sheetFilament" RunningRequestId="runningRequestId" />
 }
 
 @code {
     private FriendInventory? inventory;
+    private FriendFilament? sheetFilament;
+    private Guid? runningRequestId;
 
     /// <summary>The friend whose inventory is shown.</summary>
     [Parameter]
     public Guid Id { get; set; }
+
+    /// <summary>The filament whose request sheet is open; null for the list alone.</summary>
+    [Parameter]
+    public Guid? FilamentId { get; set; }
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -88,6 +102,21 @@ else
         {
             // The viewer themself, or nobody of the instance.
             Navigation.NotFound();
+            return;
+        }
+
+        if (FilamentId is { } filamentId)
+        {
+            // Only a filament the viewer can see has a sheet; the same rule decides whether it can be requested.
+            sheetFilament = inventory.Filaments.FirstOrDefault(filament => filament.Id == filamentId);
+            if (sheetFilament is null)
+            {
+                inventory = null;
+                Navigation.NotFound();
+                return;
+            }
+
+            runningRequestId = await Requests.FindRunningAsync(HttpContext.User.AccountId(), filamentId);
         }
     }
 }

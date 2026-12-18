@@ -1,0 +1,15 @@
+@* The state of a request as a coloured mark, the same in the lists and on the detail page. *@
+<span class="badge @Marks[State].ColorClass" data-state>@Marks[State].Label</span>
+
+@code {
+    private static readonly Dictionary<RequestState, (string Label, string ColorClass)> Marks = new()
+    {
+        [RequestState.Open] = ("offen", "text-bg-warning"),
+        [RequestState.Accepted] = ("angenommen", "text-bg-success"),
+        [RequestState.Declined] = ("abgelehnt", "text-bg-danger"),
+        [RequestState.Withdrawn] = ("zurückgezogen", "text-bg-secondary"),
+    };
+
+    [Parameter, EditorRequired]
+    public RequestState State { get; set; }
+}

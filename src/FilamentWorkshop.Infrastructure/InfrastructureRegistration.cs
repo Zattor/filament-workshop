@@ -2,10 +2,12 @@ using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Inventory;
+using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Infrastructure.Accounts;
 using FilamentWorkshop.Infrastructure.Catalog;
 using FilamentWorkshop.Infrastructure.Inventory;
 using FilamentWorkshop.Infrastructure.Persistence;
+using FilamentWorkshop.Infrastructure.Requests;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
@@ -69,6 +71,7 @@ public static class InfrastructureRegistration
         services.AddScoped<IInvitationRepository, InvitationRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IFilamentRepository, FilamentRepository>();
+        services.AddScoped<IRequestRepository, RequestRepository>();
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddSingleton<ICatalogSource>(new OpenFilamentDatabaseSnapshot(catalogSnapshot));
 

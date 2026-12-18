@@ -4,6 +4,7 @@ using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Core.Inventory;
+using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Infrastructure;
 using FilamentWorkshop.Web;
 using FilamentWorkshop.Web.Components;
@@ -48,6 +49,7 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CircleService>();
+builder.Services.AddScoped<RequestService>();
 
 // Every page asks for a sign-in unless it says otherwise.
 builder.Services.AddAuthorizationBuilder()

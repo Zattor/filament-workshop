@@ -1,6 +1,7 @@
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Inventory;
+using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Infrastructure.Accounts;
 using FilamentWorkshop.Infrastructure.Catalog;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -17,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<Filament> Filaments => Set<Filament>();
+
+    public DbSet<Request> Requests => Set<Request>();
 
     public DbSet<CatalogVariant> CatalogVariants => Set<CatalogVariant>();
 
@@ -40,6 +43,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             .WithMany()
             .HasForeignKey(filament => filament.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<Request>(request =>
+        {
+            request.Property(entry => entry.State).HasConversion<string>();
+
+            // A request stays readable when its filament is deleted: it keeps its own copy of the details.
+            request.HasOne<Filament>()
+                .WithMany()
+                .HasForeignKey(entry => entry.FilamentId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // For now a request leaves with either account; deleting accounts will settle what remains of it.
+            request.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(entry => entry.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            request.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(entry => entry.RequesterId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            request.HasIndex(entry => new { entry.RequesterId, entry.FilamentId });
+        });
 
         // The catalogue is a copy of the snapshot that ships with the application, replaced as a whole.
         builder.Entity<CatalogVariant>(variant =>
