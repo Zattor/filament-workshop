@@ -173,6 +173,67 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("Filaments");
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Requests.Request", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorValue")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FilamentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Grams")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Manufacturer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Material")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reply")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FilamentId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RequesterId", "FilamentId");
+
+                    b.ToTable("Requests");
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Infrastructure.Accounts.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -382,6 +443,26 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Requests.Request", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Core.Inventory.Filament", null)
+                        .WithMany()
+                        .HasForeignKey("FilamentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

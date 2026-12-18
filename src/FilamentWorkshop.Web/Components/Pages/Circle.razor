@@ -18,12 +18,13 @@
     }
     else
     {
-        <ul class="list-group" aria-label="Treffer">
+        <div class="list-group" aria-label="Treffer">
             @foreach (var hit in hits)
             {
-                <FriendFilamentRow Filament="hit.Filament" Owner="hit.Owner" data-hit="" />
+                @* A tap opens the sheet to request the filament, over its owner's inventory. *@
+                <FriendFilamentRow Filament="hit.Filament" Owner="hit.Owner" Href="@($"circle/{hit.Owner.Id}/{hit.Filament.Id}")" data-hit="" />
             }
-        </ul>
+        </div>
     }
 }
 else if (friends.Count == 0)

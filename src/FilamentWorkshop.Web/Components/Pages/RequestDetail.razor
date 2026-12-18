@@ -1,0 +1,191 @@
+@page "/requests/{Id:guid}"
+@inject RequestService Requests
+@inject NavigationManager Navigation
+
+@if (view is null)
+{
+    @* Not a side of this request: the page for "not found" takes its place. *@
+    return;
+}
+
+<PageTitle>Anfrage</PageTitle>
+
+<a href="requests" data-back>Zurück</a>
+
+<h1>Anfrage</h1>
+
+<div class="d-flex align-items-start gap-3 mb-3">
+    <span class="color-dot" style="background-color: @Request.ColorValue" data-color-value></span>
+    <div class="flex-grow-1">
+        <div><strong data-filament-name>@Request.Manufacturer @Request.Material</strong></div>
+        <div class="text-secondary" data-color-name>@Request.ColorName</div>
+    </div>
+    <RequestStateMark State="Request.State" />
+</div>
+
+<dl class="row">
+    <dt class="col-5">@(view.Side == Party.Owner ? "Von" : "An")</dt>
+    <dd class="col-7" data-other>@view.OtherUserName</dd>
+    @if (Request.Grams is { } grams)
+    {
+        <dt class="col-5">Menge</dt>
+        <dd class="col-7" data-grams>@($"{grams:N0} g")</dd>
+    }
+</dl>
+
+@if (view.OwnRemainingGrams is { } remaining)
+{
+    <p data-own-remaining>@($"Deine Restmenge: {remaining:N0} g")</p>
+}
+
+@if (Request.Message is not null)
+{
+    <figure class="mb-3">
+        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? $"Nachricht von {view.OtherUserName}" : "Deine Nachricht")</figcaption>
+        <blockquote class="mb-0" data-message>@Request.Message</blockquote>
+    </figure>
+}
+
+@if (Request.Reply is not null)
+{
+    <figure class="mb-3">
+        <figcaption class="small text-secondary">@(view.Side == Party.Owner ? "Deine Antwort" : $"Antwort von {view.OtherUserName}")</figcaption>
+        <blockquote class="mb-0" data-reply>@Request.Reply</blockquote>
+    </figure>
+}
+
+@if (refused)
+{
+    <div class="alert alert-warning" data-refused>Das geht bei dieser Anfrage nicht mehr.</div>
+}
+
+@if (OffersAnswer)
+{
+    @* Accepting reserves nothing and leaves the remaining amount as it is. *@
+    <form method="post" @formname="answer" @onsubmit="AnswerAsync" class="border-top pt-3" data-answer>
+        <AntiforgeryToken />
+        <label for="answer-reply" class="form-label">Antwort (freiwillig)</label>
+        <textarea id="answer-reply" name="Answer.Reply" class="form-control mb-2" rows="2">@Answer.Reply</textarea>
+        <div class="d-flex gap-2">
+            <button type="submit" name="Answer.Action" value="@Accept" class="btn btn-primary">Annehmen</button>
+            <button type="submit" name="Answer.Action" value="@Decline" class="btn btn-outline-danger">Ablehnen</button>
+        </div>
+    </form>
+}
+@if (OffersDecline)
+{
+    <form method="post" @formname="decline" @onsubmit="DeclineAsync" class="border-top pt-3" data-decline>
+        <AntiforgeryToken />
+        <label for="decline-reply" class="form-label">Antwort (freiwillig)</label>
+        <textarea id="decline-reply" name="Decline.Reply" class="form-control mb-2" rows="2">@DeclineInput.Reply</textarea>
+        <button type="submit" class="btn btn-outline-danger">Ablehnen</button>
+    </form>
+}
+
+@if (OffersWithdraw)
+{
+    <form method="post" @formname="withdraw" @onsubmit="WithdrawAsync" class="border-top pt-3" data-withdraw>
+        <AntiforgeryToken />
+        <button type="submit" class="btn btn-outline-danger">Zurückziehen</button>
+    </form>
+}
+
+@code {
+    private const string Accept = "accept";
+    private const string Decline = "decline";
+
+    private RequestView? view;
+    private bool refused;
+
+    /// <summary>
+    /// While a form of the user's own side is being received, every form of that side is there to take it,
+    /// even one the state no longer offers: one sent from a page that has gone stale meanwhile then reaches
+    /// the table of transitions and is refused with a sentence, not just as a form the page does not know.
+    /// </summary>
+    private bool receiving;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "answer")]
+    private ReplyInput Answer { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "decline", Name = "Decline")]
+    private ReplyInput DeclineInput { get; set; } = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private Request Request => view!.Request;
+
+    private bool OffersAnswer => view!.CanAccept || ReceivingFrom(Party.Owner);
+
+    /// <summary>Declining on its own, once accepting is no longer offered.</summary>
+    private bool OffersDecline => (view!.CanDecline && !view.CanAccept) || ReceivingFrom(Party.Owner);
+
+    private bool OffersWithdraw => view!.CanWithdraw || ReceivingFrom(Party.Requester);
+
+    private bool ReceivingFrom(Party side) => receiving && view!.Side == side;
+
+    private Guid UserId => HttpContext.User.AccountId();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Answer ??= new();
+        DeclineInput ??= new();
+        receiving = HttpMethods.IsPost(HttpContext.Request.Method);
+        view = await Requests.GetAsync(UserId, Id);
+        if (view is null)
+        {
+            // Somebody else's request, or none at all.
+            Navigation.NotFound();
+        }
+    }
+
+    private async Task AnswerAsync()
+    {
+        switch (Answer.Action)
+        {
+            case Accept:
+                ShowOutcome(await Requests.AcceptAsync(UserId, Id, Answer.Reply));
+                break;
+            case Decline:
+                ShowOutcome(await Requests.DeclineAsync(UserId, Id, Answer.Reply));
+                break;
+            default:
+                receiving = false;
+                HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+                break;
+        }
+    }
+
+    private async Task DeclineAsync() => ShowOutcome(await Requests.DeclineAsync(UserId, Id, DeclineInput.Reply));
+
+    private async Task WithdrawAsync() => ShowOutcome(await Requests.WithdrawAsync(UserId, Id));
+
+    /// <summary>Shows the request anew after a change; a refused one says so and stays as it was.</summary>
+    private void ShowOutcome(TransitionOutcome outcome)
+    {
+        receiving = false;
+        switch (outcome)
+        {
+            case TransitionOutcome.Done:
+                Navigation.NavigateTo($"/requests/{Id}");
+                break;
+            case TransitionOutcome.NotAllowed:
+                refused = true;
+                HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+                break;
+            case TransitionOutcome.NotFound:
+                Navigation.NotFound();
+                break;
+        }
+    }
+
+    private sealed class ReplyInput
+    {
+        public string? Action { get; set; }
+
+        public string? Reply { get; set; }
+    }
+}

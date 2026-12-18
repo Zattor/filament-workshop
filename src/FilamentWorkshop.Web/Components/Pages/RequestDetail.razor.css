@@ -1,0 +1,7 @@
+.color-dot {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    border: 1px solid var(--bs-border-color);
+}
