@@ -22,6 +22,18 @@ public sealed class Browser(Func<HttpClient> connect)
 
     public async Task<Page> GetAsync(string path) => await ReadAsync(await Client.GetAsync(path));
 
+    /// <summary>A file the instance hands out for download, as it arrives, after following redirects.</summary>
+    public async Task<Download> DownloadAsync(string path)
+    {
+        using var response = await Client.GetAsync(path);
+        return new Download(
+            response.RequestMessage!.RequestUri!,
+            response.StatusCode,
+            response.Content.Headers.ContentType?.ToString(),
+            response.Content.Headers.ContentDisposition?.ToString(),
+            await response.Content.ReadAsByteArrayAsync());
+    }
+
     /// <summary>
     /// Submits the form matching <paramref name="formSelector"/> on <paramref name="page"/>.
     /// Fields already in the form (hidden ones such as the antiforgery token included) are
@@ -126,3 +138,6 @@ public sealed record Page(Uri Url, HttpStatusCode Status, IHtmlDocument Document
     /// <summary>The visible text of the first element matching the selector, or null.</summary>
     public string? Text(string selector) => Document.QuerySelector(selector)?.TextContent.Trim();
 }
+
+/// <summary>A file as the browser received it, byte for byte.</summary>
+public sealed record Download(Uri Url, HttpStatusCode Status, string? ContentType, string? ContentDisposition, byte[] Content);
