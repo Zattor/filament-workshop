@@ -25,11 +25,10 @@ public class BackupTests
     {
         await using var instance = TestInstance.Start(now: new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
         await WaitForBackupsAsync(instance, count: 1);
+        await WaitForNextDueAsync(instance, "2026-06-16 10:00:00Z");
 
+        // A copy made too early would carry the instant a minute before the day was up in its name.
         instance.Clock.Advance(Day - TimeSpan.FromMinutes(1));
-        await Task.Delay(200);
-        Assert.Single(Backups(BackupDirectory(instance)));
-
         instance.Clock.Advance(TimeSpan.FromMinutes(1));
         var backups = await WaitForBackupsAsync(instance, count: 2);
 
@@ -45,7 +44,7 @@ public class BackupTests
 
         instance.Clock.Advance(TimeSpan.FromHours(12));
         await instance.RestartAsync();
-        await Task.Delay(200);
+        await WaitForNextDueAsync(instance, "2026-06-16 10:00:00Z");
         Assert.Single(Backups(BackupDirectory(instance)));
 
         instance.Clock.Advance(TimeSpan.FromHours(12));
@@ -113,8 +112,8 @@ public class BackupTests
         await using var instance = TestInstance.Start();
         await WaitForBackupsAsync(instance, count: 1);
 
+        // The copy before migrating is made during the start, before the restart returns.
         await instance.RestartAsync();
-        await Task.Delay(200);
 
         Assert.DoesNotContain(Backups(BackupDirectory(instance)), backup => backup.EndsWith("-before-migration.db"));
     }
@@ -229,6 +228,26 @@ public class BackupTests
             if (DateTime.UtcNow > deadline)
             {
                 Assert.Fail($"Expected {count} backups in {directory}, found: {string.Join(", ", backups.Select(Path.GetFileName))}");
+            }
+
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the instance has logged when its next daily backup is due, which it does once it has settled
+    /// whether a copy is due now: a deterministic sign that it is waiting for the clock.
+    /// </summary>
+    /// <param name="due">The instant in UTC, as the log writes it.</param>
+    private static async Task WaitForNextDueAsync(TestInstance instance, string due)
+    {
+        var line = $"The next daily backup is due at {due}.";
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!instance.Log.Lines.Contains(line))
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                Assert.Fail($"The log does not say: {line}{Environment.NewLine}{string.Join(Environment.NewLine, instance.Log.Lines)}");
             }
 
             await Task.Delay(20);

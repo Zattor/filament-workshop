@@ -29,7 +29,7 @@ public enum TransitionOutcome
 
     /// <summary>
     /// The filament is lent for another request: it has to be back before it can be handed over again,
-    /// or any of it given away.
+    /// or given away as a whole.
     /// </summary>
     FilamentLent,
 
@@ -37,14 +37,20 @@ public enum TransitionOutcome
     InvalidAmount,
 }
 
-/// <summary>The outcome of giving away part of a filament.</summary>
+/// <summary>The outcome of a transition that takes an amount off the filament: giving part of it away, or taking it back after lending it.</summary>
 /// <param name="UsedUpFilamentId">
 /// The filament, if it fell to 0 g: whether to delete it is up to the owner, as when the remaining amount is changed.
 /// </param>
-public sealed record GivePartResult(TransitionOutcome Outcome, Guid? UsedUpFilamentId = null);
+public sealed record TakeOffResult(TransitionOutcome Outcome, Guid? UsedUpFilamentId = null);
 
-/// <summary>The outcome of taking a lent filament back.</summary>
-/// <param name="UsedUpFilamentId">
-/// The filament, if it fell to 0 g on its return: whether to delete it is up to the owner, as when the remaining amount is changed.
-/// </param>
-public sealed record ReturnResult(TransitionOutcome Outcome, Guid? UsedUpFilamentId = null);
+/// <summary>The outcome of deleting a request from the user's own list; no transition, the state stays as it is.</summary>
+public enum RemoveOutcome
+{
+    Removed,
+
+    /// <summary>No such request, or the user takes no part in it.</summary>
+    NotFound,
+
+    /// <summary>The request is still running; only a closed one can be deleted.</summary>
+    StillRunning,
+}

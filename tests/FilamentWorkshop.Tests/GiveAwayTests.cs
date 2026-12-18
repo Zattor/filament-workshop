@@ -2,6 +2,7 @@ using System.Net;
 using AngleSharp.Dom;
 using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Tests.Support;
+using static FilamentWorkshop.Tests.Support.RequestSteps;
 
 namespace FilamentWorkshop.Tests;
 
@@ -11,6 +12,8 @@ namespace FilamentWorkshop.Tests;
 /// </summary>
 public class GiveAwayTests
 {
+    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder ganz verschenken kannst du es erst, wenn es zurück ist.";
+
     [Fact]
     public async Task An_accepted_request_offers_giving_part_and_giving_the_whole_filament_and_the_amount_only_after_a_tap()
     {
@@ -238,7 +241,7 @@ public class GiveAwayTests
     }
 
     [Fact]
-    public async Task Giving_away_waits_while_the_filament_is_lent_for_another_request()
+    public async Task While_the_filament_is_lent_for_another_request_part_of_it_can_be_given_but_not_the_whole()
     {
         await using var instance = TestInstance.Start();
         var anna = await instance.SignInOperatorAsync();
@@ -249,23 +252,24 @@ public class GiveAwayTests
         await RequestAsync(carla, "ben");
         await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "carla"), "form[data-answer]", ("Answer.Action", "accept"));
         var accepted = await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "anna"), "form[data-answer]", ("Answer.Action", "accept"));
-        var tapped = await ben.GetAsync("/" + accepted.Document.QuerySelector("[data-give-part]")!.GetAttribute("href"));
         await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "carla"), "form[data-hand-over]");
 
         var lent = await ben.GetAsync(accepted.Url.AbsolutePath);
-        Assert.Null(lent.Document.QuerySelector("[data-give-actions]"));
-        Assert.Null((await ben.GetAsync(tapped.Url.PathAndQuery)).Document.QuerySelector("form[data-give-part-form]"));
-        Assert.Equal("Das Filament ist gerade verliehen. Übergeben oder abgeben kannst du es erst, wenn es zurück ist.", lent.Text("[data-lent-hint]"));
+        Assert.NotNull(lent.Document.QuerySelector("[data-give-actions] [data-give-part]"));
+        Assert.Null(lent.Document.QuerySelector("form[data-give-whole]"));
+        Assert.Null(lent.Document.QuerySelector("form[data-hand-over]"));
+        Assert.Equal(LentHint, lent.Text("[data-lent-hint]"));
 
         var whole = await ben.SubmitFormAsync(accepted, "form[data-give-whole]");
-        var part = await ben.SubmitFormAsync(tapped, "form[data-give-part-form]");
-
         Assert.Equal(HttpStatusCode.Conflict, whole.Status);
-        Assert.Equal(HttpStatusCode.Conflict, part.Status);
-        Assert.Equal(lent.Text("[data-lent-hint]"), part.Text("[data-refused]"));
-        Assert.Equal("angenommen", part.Text("[data-state]"));
-        Assert.Equal("1.000 g von 1.000 g", Text(Rows(await ben.GetAsync("/inventory")).Single(), "[data-amount]"));
-        Assert.Empty(Rows(await anna.GetAsync("/inventory")));
+        Assert.Equal(LentHint, whole.Text("[data-refused]"));
+        Assert.Equal("angenommen", whole.Text("[data-state]"));
+
+        var given = await GivePartAsync(ben, lent);
+        Assert.Equal("abgegeben", given.Text("[data-state]"));
+        var own = Rows(await ben.GetAsync("/inventory")).Single();
+        Assert.Equal("800 g von 1.000 g", Text(own, "[data-amount]"));
+        Assert.Equal("verliehen an carla", Text(own, "[data-lent]"));
     }
 
     private static Guid Id(Page request) => Guid.Parse(request.Url.AbsolutePath.Split('/').Last());
@@ -281,47 +285,4 @@ public class GiveAwayTests
             ? await browser.SubmitFormAsync(tapped, "form[data-give-part-form]")
             : await browser.SubmitFormAsync(tapped, "form[data-give-part-form]", ("GivePart.Grams", grams));
     }
-
-    private static async Task<Guid> FriendIdAsync(Browser browser, string userName) =>
-        Guid.Parse((await FriendLinkAsync(browser, userName)).GetAttribute("href")!.Split('/').Last());
-
-    private static async Task<IElement> FriendLinkAsync(Browser browser, string userName) =>
-        (await browser.GetAsync("/circle")).Document.QuerySelectorAll("a[data-friend]")
-            .Single(link => link.TextContent.Trim() == userName);
-
-    private static async Task<Page> RequestAsync(Browser browser, string owner, params (string Name, string Value)[] fields) =>
-        await RequestAsync(browser, owner, 0, fields);
-
-    private static async Task<Page> RequestAsync(Browser browser, string owner, int filament, params (string Name, string Value)[] fields)
-    {
-        var inventory = await browser.GetAsync("/" + (await FriendLinkAsync(browser, owner)).GetAttribute("href"));
-        var sheet = await browser.GetAsync("/" + Rows(inventory)[filament].GetAttribute("href"));
-        return await browser.SubmitFormAsync(sheet, "form[data-request]", fields);
-    }
-
-    private static async Task<Page> OpenIncomingAsync(Browser browser, string from = "anna", string? manufacturer = null)
-    {
-        var row = RequestRows(await browser.GetAsync("/requests"), "[data-to-you]")
-            .First(row => Text(row, "[data-other]") == from
-                && (manufacturer is null || Text(row, "[data-filament-name]")!.StartsWith(manufacturer + " ", StringComparison.Ordinal)));
-        return await browser.GetAsync("/" + row.GetAttribute("href"));
-    }
-
-    private static IElement[] Rows(Page page) => [.. page.Document.QuerySelectorAll("[data-filament]")];
-
-    private static IElement[] RequestRows(Page page, string section) =>
-        [.. page.Document.QuerySelectorAll(section).SelectMany(found => found.QuerySelectorAll("[data-request]"))];
-
-    private static string? Text(IElement element, string selector) => element.QuerySelector(selector)?.TextContent.Trim();
-
-    private static async Task<Page> AddSomeFilamentAsync(Browser browser, params (string Name, string Value)[] fields) =>
-        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new/details"), "form",
-        [
-            .. new[]
-            {
-                ("Input.Manufacturer", "Prusament"), ("Input.Material", "PLA"),
-                ("Input.ColorName", "Schwarz"), ("Input.Color", "#1a1a1a"),
-            }.Where(given => fields.All(field => field.Name != given.Item1)),
-            .. fields,
-        ]);
 }

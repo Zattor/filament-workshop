@@ -69,7 +69,7 @@ public sealed class RequestService(
     public async Task<RequestLists> ListAsync(Guid userId)
     {
         var names = await UserNamesAsync(userId);
-        var all = (await requests.ListInvolvingAsync(userId))
+        var all = (await requests.ListOnOwnListAsync(userId))
             .Select(request => request.SideOf(userId) is { } side ? View(request, side, names) : null)
             .OfType<RequestView>()
             .ToList();
@@ -133,23 +133,23 @@ public sealed class RequestService(
         TransitionAsync(ownerId, requestId, RequestTransition.Decline, request => SetReply(request, reply));
 
     public Task<TransitionOutcome> WithdrawAsync(Guid requesterId, Guid requestId) =>
-        TransitionAsync(requesterId, requestId, RequestTransition.Withdraw, _ => { });
+        TransitionAsync(requesterId, requestId, RequestTransition.Withdraw, _ => Done);
 
     /// <summary>
     /// Deletes a closed request from the user's own list. The other side keeps it and is not told.
     /// Refused while it is running.
     /// </summary>
-    public async Task<TransitionOutcome> RemoveFromListAsync(Guid userId, Guid requestId) =>
+    public async Task<RemoveOutcome> RemoveFromListAsync(Guid userId, Guid requestId) =>
         await unitOfWork.InTransactionAsync(async () =>
         {
             if (await requests.FindAsync(requestId) is not { } request || request.SideOf(userId) is not { } side)
             {
-                return TransitionOutcome.NotFound;
+                return RemoveOutcome.NotFound;
             }
 
             if (!request.State.IsClosed())
             {
-                return TransitionOutcome.NotAllowed;
+                return RemoveOutcome.StillRunning;
             }
 
             // Once the other side's account is deleted, nobody else keeps it.
@@ -159,7 +159,7 @@ public sealed class RequestService(
             }
 
             await requests.SaveChangesAsync();
-            return TransitionOutcome.Done;
+            return RemoveOutcome.Removed;
         });
 
     /// <summary>
@@ -185,7 +185,7 @@ public sealed class RequestService(
     /// </summary>
     internal async Task<IReadOnlyList<RequestEvent>> ForgetAccountAsync(Guid userId)
     {
-        var involving = await requests.ListEveryInvolvingAsync(userId);
+        var involving = await requests.ListInvolvingIncludingRemovedAsync(userId);
         var events = new List<RequestEvent>();
         foreach (var request in involving)
         {
@@ -239,7 +239,7 @@ public sealed class RequestService(
     /// and it is no longer unopened.
     /// </summary>
     /// <param name="usedGrams">What was used of it; 0 or more.</param>
-    public async Task<ReturnResult> ReturnAsync(Guid ownerId, Guid requestId, int usedGrams)
+    public async Task<TakeOffResult> ReturnAsync(Guid ownerId, Guid requestId, int usedGrams)
     {
         if (usedGrams < 0)
         {
@@ -264,10 +264,10 @@ public sealed class RequestService(
     /// <summary>
     /// Gives away part of the filament of an accepted request: the owner's remaining amount falls by it, though
     /// never below 0 g, and it is no longer unopened. Nothing enters the requester's inventory.
-    /// Refused while the filament is lent for another request.
+    /// It goes even while the filament is lent for another request.
     /// </summary>
     /// <param name="grams">At least 1.</param>
-    public async Task<GivePartResult> GivePartAsync(Guid ownerId, Guid requestId, int grams)
+    public async Task<TakeOffResult> GivePartAsync(Guid ownerId, Guid requestId, int grams)
     {
         if (grams < 1)
         {
@@ -277,10 +277,9 @@ public sealed class RequestService(
         Guid? usedUp = null;
         var outcome = await TransitionAsync(ownerId, requestId, RequestTransition.GivePart, async request =>
         {
-            var (filament, givable) = await GivableFilamentAsync(request);
-            if (filament is null || givable != TransitionOutcome.Done)
+            if (await StillOwnedFilamentAsync(request) is not { } filament)
             {
-                return givable;
+                return TransitionOutcome.NotAllowed;
             }
 
             usedUp = filament.TakeOff(grams) ? filament.Id : null;
@@ -300,10 +299,14 @@ public sealed class RequestService(
         IReadOnlyList<RequestEvent> lapsed = NoEvents;
         var outcome = await TransitionAsync(ownerId, requestId, RequestTransition.GiveWhole, async request =>
         {
-            var (filament, givable) = await GivableFilamentAsync(request);
-            if (filament is null || givable != TransitionOutcome.Done)
+            if (await StillOwnedFilamentAsync(request) is not { } filament)
             {
-                return givable;
+                return TransitionOutcome.NotAllowed;
+            }
+
+            if (await HandedOverForAsync(filament.Id) is not null)
+            {
+                return TransitionOutcome.FilamentLent;
             }
 
             filament.ChangeOwner(request.RequesterId);
@@ -316,18 +319,9 @@ public sealed class RequestService(
         return outcome;
     }
 
-    /// <summary>
-    /// The filament of the request, if it can be given away: it still lies in the owner's inventory and is not lent.
-    /// </summary>
-    private async Task<(Filament? Filament, TransitionOutcome Outcome)> GivableFilamentAsync(Request request)
-    {
-        if (request.FilamentId is not { } filamentId || await filaments.FindAsync(request.OwnerId, filamentId) is not { } filament)
-        {
-            return (null, TransitionOutcome.NotAllowed);
-        }
-
-        return await HandedOverForAsync(filamentId) is not null ? (null, TransitionOutcome.FilamentLent) : (filament, TransitionOutcome.Done);
-    }
+    /// <summary>The filament of the request, if it still lies in the owner's inventory.</summary>
+    private async Task<Filament?> StillOwnedFilamentAsync(Request request) =>
+        request.FilamentId is { } filamentId ? await filaments.FindAsync(request.OwnerId, filamentId) : null;
 
     /// <summary>The owner's filaments that are lent, each with the user name of whom it is lent to.</summary>
     public async Task<IReadOnlyDictionary<Guid, string>> LentToAsync(Guid ownerId, IReadOnlyCollection<Guid> filamentIds)
@@ -341,14 +335,6 @@ public sealed class RequestService(
     /// <summary>The request the filament is lent for, if it is lent.</summary>
     private async Task<Request?> HandedOverForAsync(Guid filamentId) =>
         (await requests.ListHandedOverAsync([filamentId])).FirstOrDefault();
-
-    /// <summary>A transition whose effect never refuses.</summary>
-    private Task<TransitionOutcome> TransitionAsync(Guid userId, Guid requestId, RequestTransition transition, Action<Request> effect) =>
-        TransitionAsync(userId, requestId, transition, request =>
-        {
-            effect(request);
-            return Task.FromResult(TransitionOutcome.Done);
-        });
 
     /// <summary>
     /// The one way a side moves a request on: by a row of the table of transitions, taken by the side that row
@@ -424,7 +410,14 @@ public sealed class RequestService(
         }
     }
 
-    private static void SetReply(Request request, string? reply) => request.Reply = TrimmedOrNull(reply);
+    /// <summary>The effect of a transition that never refuses.</summary>
+    private static readonly Task<TransitionOutcome> Done = Task.FromResult(TransitionOutcome.Done);
+
+    private static Task<TransitionOutcome> SetReply(Request request, string? reply)
+    {
+        request.Reply = TrimmedOrNull(reply);
+        return Done;
+    }
 
     private async Task<Dictionary<Guid, string>> UserNamesAsync(Guid userId) =>
         (await accounts.ListFriendsAsync(userId)).ToDictionary(friend => friend.Id, friend => friend.UserName);

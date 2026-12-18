@@ -1,6 +1,5 @@
-using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
-using FilamentWorkshop.Infrastructure;
+using FilamentWorkshop.Core.Operation;
 
 namespace FilamentWorkshop.Web;
 
@@ -39,7 +38,7 @@ public static class OperatorCommands
         switch (command)
         {
             case ["backup"]:
-                return BackUp(configuration, dataDirectory);
+                return await WithInstanceAsync(configuration, dataDirectory, services => BackUp(services, dataDirectory));
             case ["reset-operator-password"]:
                 return await WithAccountsAsync(configuration, dataDirectory, ResetOperatorPasswordAsync);
             case ["health-check"]:
@@ -52,17 +51,17 @@ public static class OperatorCommands
         }
     }
 
-    private static int BackUp(IConfiguration configuration, string dataDirectory)
+    private static Task<int> BackUp(IServiceProvider services, string dataDirectory)
     {
-        var path = InfrastructureRegistration.BackUpNow(dataDirectory, InstanceConfiguration.Backups(configuration, dataDirectory), TimeProvider.System);
-        if (path is null)
+        var database = services.GetRequiredService<IInstanceDatabase>();
+        if (!database.Exists)
         {
             Console.Error.WriteLine($"There is no database in {dataDirectory} to back up.");
-            return 1;
+            return Task.FromResult(1);
         }
 
-        Console.WriteLine($"Backed up the database to {path}.");
-        return 0;
+        Console.WriteLine($"Backed up the database to {database.BackUpNow()}.");
+        return Task.FromResult(0);
     }
 
     /// <summary>
@@ -118,24 +117,27 @@ public static class OperatorCommands
     }
 
     /// <summary>Runs work on the accounts of the instance, with the services the running instance has for them.</summary>
-    private static async Task<int> WithAccountsAsync(IConfiguration configuration, string dataDirectory, Func<AccountService, PublicAddress, Task<int>> work)
-    {
-        if (!File.Exists(Path.Combine(dataDirectory, InfrastructureRegistration.DatabaseFileName)))
+    private static Task<int> WithAccountsAsync(IConfiguration configuration, string dataDirectory, Func<AccountService, PublicAddress, Task<int>> work) =>
+        WithInstanceAsync(configuration, dataDirectory, services =>
         {
-            Console.Error.WriteLine($"There is no database in {dataDirectory}. Start the instance first.");
-            return 1;
-        }
+            if (!services.GetRequiredService<IInstanceDatabase>().Exists)
+            {
+                Console.Error.WriteLine($"There is no database in {dataDirectory}. Start the instance first.");
+                return Task.FromResult(1);
+            }
 
-        var address = InstanceConfiguration.PublicAddress(configuration);
+            return work(services.GetRequiredService<AccountService>(), services.GetRequiredService<PublicAddress>());
+        });
+
+    /// <summary>Runs work with the services of the instance, registered as the running instance registers them.</summary>
+    private static async Task<int> WithInstanceAsync(IConfiguration configuration, string dataDirectory, Func<IServiceProvider, Task<int>> work)
+    {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton(TimeProvider.System);
-        services.AddSingleton(new InstanceClock(TimeProvider.System, InstanceConfiguration.TimeZone(configuration)));
-        services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot: string.Empty, InstanceConfiguration.Backups(configuration, dataDirectory));
-        services.AddScoped<AccountService>();
+        services.AddInstance(configuration, dataDirectory);
 
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
-        return await work(scope.ServiceProvider.GetRequiredService<AccountService>(), address);
+        return await work(scope.ServiceProvider);
     }
 }

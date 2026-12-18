@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -23,7 +24,8 @@ public sealed class DailyBackup(DatabaseBackups backups, TimeProvider time, ILog
             var due = newest is null || now - newest >= Interval;
 
             // The wait starts before the copy, so that the next day counts from the moment the copy was due.
-            var wait = Task.Delay(due ? Interval : newest!.Value + Interval - now, time, stoppingToken);
+            var next = due ? now + Interval : newest!.Value + Interval;
+            var wait = Task.Delay(next - now, time, stoppingToken);
             if (due)
             {
                 try
@@ -35,8 +37,11 @@ public sealed class DailyBackup(DatabaseBackups backups, TimeProvider time, ILog
                 {
                     logger.LogError(exception, "The daily backup failed; the instance tries again in an hour.");
                     wait = Task.Delay(RetryAfterFailure, time, stoppingToken);
+                    next = now + RetryAfterFailure;
                 }
             }
+
+            logger.LogInformation("The next daily backup is due at {Due}.", next.UtcDateTime.ToString("u", CultureInfo.InvariantCulture));
 
             try
             {

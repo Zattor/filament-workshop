@@ -1,10 +1,6 @@
 using System.Globalization;
-using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
-using FilamentWorkshop.Core.Circle;
-using FilamentWorkshop.Core.Inventory;
-using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Infrastructure;
 using FilamentWorkshop.Web;
 using FilamentWorkshop.Web.Components;
@@ -30,22 +26,7 @@ builder.Logging.AddSimpleConsole();
 
 var dataDirectory = InstanceConfiguration.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath);
 
-var timeZone = InstanceConfiguration.TimeZone(builder.Configuration);
-builder.Services.AddSingleton(InstanceConfiguration.PublicAddress(builder.Configuration));
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton(services => new InstanceClock(services.GetRequiredService<TimeProvider>(), timeZone));
-// The catalogue ships with the application and is never fetched from third parties.
-var catalogSnapshot = Path.GetFullPath(
-    builder.Configuration["CatalogSnapshot"] ?? Path.Combine("Catalog", "open-filament-database.json.gz"),
-    AppContext.BaseDirectory);
-
-builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot, InstanceConfiguration.Backups(builder.Configuration, dataDirectory));
-builder.Services.AddScoped<AccountService>();
-builder.Services.AddScoped<AccountDeletionService>();
-builder.Services.AddScoped<InventoryService>();
-builder.Services.AddScoped<CatalogService>();
-builder.Services.AddScoped<CircleService>();
-builder.Services.AddScoped<RequestService>();
+builder.Services.AddInstance(builder.Configuration, dataDirectory);
 
 // Every page asks for a sign-in unless it says otherwise.
 builder.Services.AddAuthorizationBuilder()
@@ -71,6 +52,10 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 var app = builder.Build();
+
+// An instance without its public address would hand out broken links, so it does not start.
+_ = app.Services.GetRequiredService<PublicAddress>();
+var catalogSnapshot = InstanceConfiguration.CatalogSnapshot(builder.Configuration);
 
 if (await app.Services.MigrateDatabaseAsync() is { } backupBeforeMigration)
 {

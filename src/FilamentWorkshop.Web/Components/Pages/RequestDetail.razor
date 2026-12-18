@@ -87,6 +87,9 @@
         @if (OffersGiveAway)
         {
             <a href="@($"requests/{Id}?give={GivePartQuery}")" class="btn btn-primary" data-give-part>Teilmenge abgeben</a>
+        }
+        @if (OffersGiveWhole)
+        {
             <form method="post" @formname="give-whole" @onsubmit="GiveWholeAsync" data-give-whole>
                 <AntiforgeryToken />
                 <button type="submit" class="btn btn-primary">Ganzes Filament verschenken</button>
@@ -94,9 +97,9 @@
         }
     </div>
 }
-else if (view.CanHandOver && view.IsFilamentLentElsewhere)
+@if (view.CanHandOver && view.IsFilamentLentElsewhere)
 {
-    <p class="border-top pt-3" data-lent-hint>@LentHint</p>
+    <p data-lent-hint>@LentHint</p>
 }
 @if (OffersGivePart)
 {
@@ -160,7 +163,9 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     private const string Accept = "accept";
     private const string Decline = "decline";
 
-    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder abgeben kannst du es erst, wenn es zurück ist.";
+    private const string NoLongerPossible = "Das geht bei dieser Anfrage nicht mehr.";
+
+    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder ganz verschenken kannst du es erst, wenn es zurück ist.";
 
     /// <summary>The value of <see cref="Give"/> once "Teilmenge abgeben" is tapped.</summary>
     private const string GivePartQuery = "part";
@@ -211,12 +216,14 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
 
     private bool OffersHandOver => (view!.CanHandOver && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
 
-    /// <summary>Giving away, like handing over, waits while the filament is lent for another request.</summary>
-    private bool OffersGiveAway => (view!.CanGiveAway && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
+    /// <summary>Giving part of the filament away goes even while it is lent for another request.</summary>
+    private bool OffersGiveAway => view!.CanGiveAway || ReceivingFrom(Party.Owner);
+
+    /// <summary>Giving the whole filament away, like handing it over, waits while it is lent for another request.</summary>
+    private bool OffersGiveWhole => (view!.CanGiveAway && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
 
     /// <summary>The amount to give, once "Teilmenge abgeben" was tapped.</summary>
-    private bool OffersGivePart =>
-        (view!.CanGiveAway && !view.IsFilamentLentElsewhere && Give == GivePartQuery) || ReceivingFrom(Party.Owner) || giveRefused;
+    private bool OffersGivePart => (view!.CanGiveAway && Give == GivePartQuery) || ReceivingFrom(Party.Owner) || giveRefused;
 
     private bool OffersReturn => view!.CanReturn || ReceivingFrom(Party.Owner);
 
@@ -270,15 +277,19 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
 
     private async Task RemoveAsync()
     {
-        var outcome = await Requests.RemoveFromListAsync(UserId, Id);
-        if (outcome == TransitionOutcome.Done)
+        receiving = false;
+        switch (await Requests.RemoveFromListAsync(UserId, Id))
         {
-            receiving = false;
-            Navigation.NavigateTo("/requests");
-        }
-        else
-        {
-            ShowOutcome(outcome);
+            case RemoveOutcome.Removed:
+                Navigation.NavigateTo("/requests");
+                break;
+            case RemoveOutcome.StillRunning:
+                refusal = NoLongerPossible;
+                HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+                break;
+            case RemoveOutcome.NotFound:
+                Navigation.NotFound();
+                break;
         }
     }
 
@@ -338,7 +349,7 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
                 Navigation.NavigateTo($"/requests/{Id}");
                 break;
             case TransitionOutcome.NotAllowed:
-                refusal = "Das geht bei dieser Anfrage nicht mehr.";
+                refusal = NoLongerPossible;
                 HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
                 break;
             case TransitionOutcome.FilamentLent:

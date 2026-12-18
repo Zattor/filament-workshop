@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using FilamentWorkshop.Tests.Support;
+using static FilamentWorkshop.Tests.Support.RequestSteps;
 
 namespace FilamentWorkshop.Tests;
 
@@ -45,9 +46,9 @@ public class ExportTests
         Assert.Contains("bestand-2026-06-15.csv", file.ContentDisposition);
         Assert.Equal(
             [
-                "Hersteller;Material;Produktbezeichnung;Farbname;Farbwert;Durchmesser in mm;Nenngewicht in g;Restmenge in g;Restmenge in %;Ungeöffnet;Notiz",
-                "Extrudr;PLA;;Weiß;#ffffff;;750;300;40;nein;",
-                "Prusament;PETG;Galaxy;Galaxy Black;#1a1a1a;1,75;1000;1000;100;ja;für Ben",
+                "Hersteller;Material;Produktbezeichnung;Farbname;Farbwert;Durchmesser in mm;Nenngewicht in g;Restmenge in g;Restmenge in %;Ungeöffnet;Verborgen;Verliehen an;Notiz",
+                "Extrudr;PLA;;Weiß;#ffffff;;750;300;40;nein;nein;;",
+                "Prusament;PETG;Galaxy;Galaxy Black;#1a1a1a;1,75;1000;1000;100;ja;nein;;für Ben",
             ],
             Lines(file));
     }
@@ -67,7 +68,50 @@ public class ExportTests
         // The byte order mark tells spreadsheet programs that the file is UTF-8.
         Assert.Equal(Utf8ByteOrderMark, file.Content[..3]);
         var text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(file.Content[3..]);
-        Assert.Contains("Größer & Söhne;PLA;;\"Grün; \"\"matt\"\"\";#00ff00;1,75;1000;1000;100;ja;\"erste Zeile\r\nzweite Zeile, mit Komma\"\r\n", text);
+        Assert.Contains("Größer & Söhne;PLA;;\"Grün; \"\"matt\"\"\";#00ff00;1,75;1000;1000;100;ja;nein;;\"erste Zeile\r\nzweite Zeile, mit Komma\"\r\n", text);
+    }
+
+    [Fact]
+    public async Task A_hidden_filament_and_one_that_is_lent_say_so_with_whom_it_is_lent_to()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        await AddFilamentAsync(ben, ("Input.Manufacturer", "Geheim"), ("Input.Material", "PLA"), ("Input.ColorName", "Rot"), ("Input.Color", "#ff0000"), ("Input.Hidden", "true"));
+        await AddFilamentAsync(ben, ("Input.Manufacturer", "Prusament"), ("Input.Material", "PLA"), ("Input.ColorName", "Blau"), ("Input.Color", "#0000ff"));
+        await RequestAsync(anna, "ben");
+        await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "anna"), "form[data-answer]", ("Answer.Action", "accept"));
+        await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "anna"), "form[data-hand-over]");
+
+        var lines = Lines(await ben.DownloadAsync("/export/inventory.csv"));
+
+        Assert.Equal(
+            [
+                "Geheim;PLA;;Rot;#ff0000;1,75;1000;1000;100;ja;ja;;",
+                "Prusament;PLA;;Blau;#0000ff;1,75;1000;1000;100;ja;nein;anna;",
+            ],
+            lines[1..]);
+    }
+
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://x\")")]
+    [InlineData("+1+1")]
+    [InlineData("-1+1")]
+    [InlineData("@SUMME(1)")]
+    public async Task A_text_that_a_spreadsheet_would_take_for_a_formula_stays_text(string note)
+    {
+        // A leading tab or line break would count as well, but the instance trims texts before it saves them.
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+        await AddFilamentAsync(browser,
+            ("Input.Manufacturer", "Prusament"), ("Input.Material", "PLA"),
+            ("Input.ColorName", "Rot"), ("Input.Color", "#ff0000"), ("Input.Note", note));
+
+        var row = Lines(await browser.DownloadAsync("/export/inventory.csv"))[1];
+
+        var cell = row[(row.LastIndexOf(";nein;;", StringComparison.Ordinal) + ";nein;;".Length)..];
+        Assert.StartsWith("'", cell.TrimStart('"'));
+        Assert.Contains(note.Replace("\"", "\"\""), cell);
     }
 
     [Fact]

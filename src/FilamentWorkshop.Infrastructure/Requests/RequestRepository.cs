@@ -29,7 +29,7 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
             .Where(request => request.OwnerId == ownerId && request.RequesterId == requesterId && Running.Contains(request.State))
             .ToListAsync();
 
-    public async Task<IReadOnlyList<Request>> ListEveryInvolvingAsync(Guid userId) =>
+    public async Task<IReadOnlyList<Request>> ListInvolvingIncludingRemovedAsync(Guid userId) =>
         await database.Requests.Where(request => request.OwnerId == userId || request.RequesterId == userId).ToListAsync();
 
     public void Remove(Request request) => database.Requests.Remove(request);
@@ -40,7 +40,7 @@ internal sealed class RequestRepository(AppDbContext database) : IRequestReposit
             .Where(request => request.State == RequestState.HandedOver && request.FilamentId != null && filamentIds.Contains(request.FilamentId.Value))
             .ToListAsync();
 
-    public async Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId) =>
+    public async Task<IReadOnlyList<Request>> ListOnOwnListAsync(Guid userId) =>
         // SQLite cannot order by a DateTimeOffset, so the few requests of one user are ordered here.
         [.. (await database.Requests
                 .AsNoTracking()
