@@ -70,6 +70,7 @@ public static class InfrastructureRegistration
 
         services.AddScoped<IAccounts, IdentityAccounts>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IFilamentRepository, FilamentRepository>();
         services.AddScoped<ICatalogRepository, CatalogRepository>();

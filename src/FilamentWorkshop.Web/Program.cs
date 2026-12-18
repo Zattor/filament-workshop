@@ -17,7 +17,7 @@ CultureInfo.DefaultThreadCurrentUICulture = german;
 // Commands of the operator, such as an immediate backup, run instead of the instance.
 if (OperatorCommands.IsCommand(args))
 {
-    return OperatorCommands.Run(args);
+    return await OperatorCommands.RunAsync(args);
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,18 +28,8 @@ builder.Logging.AddSimpleConsole();
 
 var dataDirectory = InstanceConfiguration.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath);
 
-// One time zone per instance; an unknown id stops the start.
-var timeZone = TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["TimeZone"] ?? "Europe/Berlin");
-
-// The address friends reach the instance at; links the instance hands out are built from it.
-if (!Uri.TryCreate(builder.Configuration["PublicUrl"], UriKind.Absolute, out var publicUrl)
-    || publicUrl.Scheme is not ("http" or "https"))
-{
-    throw new InvalidOperationException(
-        "Set PublicUrl to the public address of the instance, for example https://filament.example.org.");
-}
-
-builder.Services.AddSingleton(new PublicAddress(publicUrl));
+var timeZone = InstanceConfiguration.TimeZone(builder.Configuration);
+builder.Services.AddSingleton(InstanceConfiguration.PublicAddress(builder.Configuration));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(services => new InstanceClock(services.GetRequiredService<TimeProvider>(), timeZone));
 // The catalogue ships with the application and is never fetched from third parties.

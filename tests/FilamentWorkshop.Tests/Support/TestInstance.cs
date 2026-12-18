@@ -69,17 +69,28 @@ public sealed partial class TestInstance : IAsyncDisposable
     /// against this instance's data and settings.
     /// </summary>
     /// <returns>The exit code.</returns>
-    public Task<int> RunCommandAsync(params string[] command) =>
-        RunCommandAsync(DataDirectory, [.. command, .. _settings.Select(setting => $"--{setting.Key}={setting.Value}")]);
+    public async Task<int> RunCommandAsync(params string[] command) => (await RunCommandForOutputAsync(command)).ExitCode;
+
+    /// <summary>As <see cref="RunCommandAsync(string[])"/>, keeping what the command printed.</summary>
+    public Task<CommandResult> RunCommandForOutputAsync(params string[] command) =>
+        RunCommandForOutputAsync(DataDirectory, [.. command, .. _settings.Select(setting => $"--{setting.Key}={setting.Value}")]);
 
     /// <summary>Runs the application's entry point with a command against the given data directory.</summary>
     /// <returns>The exit code.</returns>
-    public static async Task<int> RunCommandAsync(string dataDirectory, params string[] command)
+    public static async Task<int> RunCommandAsync(string dataDirectory, params string[] command) =>
+        (await RunCommandForOutputAsync(dataDirectory, command)).ExitCode;
+
+    private static async Task<CommandResult> RunCommandForOutputAsync(string dataDirectory, string[] command)
     {
         string[] args = [.. command, $"--DataDirectory={dataDirectory}", $"--PublicUrl={PublicUrl}"];
 
+        using var output = new StringWriter();
+        CommandOutput.Install();
+        CommandOutput.Current.Value = output;
+
         // The entry point of top-level statements blocks until the asynchronous body is done.
-        return await Task.Run(() => (int)typeof(Program).Assembly.EntryPoint!.Invoke(null, [args])!);
+        var exitCode = await Task.Run(() => (int)typeof(Program).Assembly.EntryPoint!.Invoke(null, [args])!);
+        return new CommandResult(exitCode, output.ToString());
     }
 
     /// <summary>Stops the instance and starts it again on the same data, as restarting the container does.</summary>

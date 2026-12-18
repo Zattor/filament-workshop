@@ -10,6 +10,23 @@ public static class InstanceConfiguration
     public static string DataDirectory(IConfiguration configuration, string contentRoot) =>
         Path.GetFullPath(configuration["DataDirectory"] ?? "data", contentRoot);
 
+    /// <summary>The address friends reach the instance at; links the instance hands out are built from it.</summary>
+    public static PublicAddress PublicAddress(IConfiguration configuration)
+    {
+        if (!Uri.TryCreate(configuration["PublicUrl"], UriKind.Absolute, out var publicUrl)
+            || publicUrl.Scheme is not ("http" or "https"))
+        {
+            throw new InvalidOperationException(
+                "Set PublicUrl to the public address of the instance, for example https://filament.example.org.");
+        }
+
+        return new PublicAddress(publicUrl);
+    }
+
+    /// <summary>One time zone per instance; an unknown id stops the start.</summary>
+    public static TimeZoneInfo TimeZone(IConfiguration configuration) =>
+        TimeZoneInfo.FindSystemTimeZoneById(configuration["TimeZone"] ?? "Europe/Berlin");
+
     /// <summary>Where backups go (a relative directory counts from the data directory) and how many are kept.</summary>
     public static BackupSettings Backups(IConfiguration configuration, string dataDirectory)
     {
