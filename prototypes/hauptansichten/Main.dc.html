@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Filamentverwaltung, klickbarer Ablauf</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#212529}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea{font:inherit;color:#212529;box-sizing:border-box}
+input[type=text],input[type=number],input[type=search],textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid #adb5bd;border-radius:6px;background:#fff}
+input[type=range]{width:100%;height:44px;accent-color:#0d6efd}
+input[type=checkbox]{width:22px;height:22px;accent-color:#0d6efd}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #86b7fe;outline-offset:1px}
+a{color:#0a58ca}a:hover{color:#084298}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #f8f9fa; font-size: 16px; line-height: 1.4">
+
+<header style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px; background: #ffffff; border-bottom: 1px solid #dee2e6">
+<sc-if value="{{ showBack }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ back }}" style="min-height: 44px; padding: 0 8px; border: 0; background: none; color: #0a58ca">‹ Zurück</button>
+</sc-if>
+<h1 style="margin: 0; font-size: 19px; font-weight: 600; flex: 1">{{ titel }}</h1>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{ isBestand }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<div style="font-size: 14px; color: #495057">{{ bestandSumme }}</div>
+<button onClick="{{ goAnlegen }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">+ Filament</button>
+</div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ filamente }}" as="f" hint-placeholder-count="5">
+<button onClick="{{ f.open }}" style="display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ f.farbwert }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-weight: 600; font-size: 15px">{{ f.titel }}</span>
+<span style="font-size: 14px; color: #495057">{{ f.farbname }}</span>
+<span aria-hidden="true" style="display: block; height: 6px; border-radius: 3px; background: #e9ecef; overflow: hidden"><span style="display: block; height: 6px; background: #0d6efd; width: {{ f.pct }}"></span></span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-if value="{{ f.ungeoeffnet }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #d1e7dd; color: #0f5132">ungeöffnet</span></sc-if>
+<sc-if value="{{ f.verborgen }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #e9ecef; color: #495057">verborgen</span></sc-if>
+<sc-if value="{{ f.hasVerliehen }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #e2d9f3; color: #3d0a91">{{ f.verliehenText }}</span></sc-if>
+</span>
+</span>
+<span style="flex: none; text-align: right; display: flex; flex-direction: column"><span style="font-weight: 600">{{ f.restText }}</span><span style="font-size: 12px; color: #495057">{{ f.nennText }}</span></span>
+</button>
+</sc-for>
+</div>
+<div style="font-size: 13px; color: #495057">Tipp auf ein Filament öffnet die Restmenge.</div>
+</sc-if>
+
+<sc-if value="{{ isAnlegen }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Suche in Bestand und Katalog
+<input type="search" placeholder="z. B. prusa galaxy" value="{{ q }}" onChange="{{ setQ }}">
+</label>
+<sc-if value="{{ hasEigene }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; font-weight: 600; color: #495057">Aus deinem Bestand</div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ eigeneTreffer }}" as="t" hint-placeholder-count="1">
+<button onClick="{{ t.pick }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ t.farbwert }}"></span>
+<span style="flex: 1"><span style="display: block; font-weight: 600; font-size: 15px">{{ t.titel }}</span><span style="display: block; font-size: 14px; color: #495057">{{ t.farbname }}</span></span>
+<span style="font-size: 13px; color: #0a58ca">duplizieren</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="font-size: 13px; font-weight: 600; color: #495057">Aus dem Katalog</div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ katalogTreffer }}" as="t" hint-placeholder-count="4">
+<button onClick="{{ t.pick }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ t.farbwert }}"></span>
+<span style="flex: 1"><span style="display: block; font-weight: 600; font-size: 15px">{{ t.titel }}</span><span style="display: block; font-size: 14px; color: #495057">{{ t.farbname }}</span></span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ keineTreffer }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 14px; color: #495057">Kein Treffer im Katalog. Der Suchtext wird ins Formular übernommen.</div>
+</sc-if>
+<button onClick="{{ ohneVorschlag }}" style="min-height: 44px; border: 1px solid #0a58ca; border-radius: 6px; background: #ffffff; color: #0a58ca; font-weight: 600">Ohne Vorschlag anlegen</button>
+</sc-if>
+
+<sc-if value="{{ isFormular }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Hersteller *
+<input type="text" value="{{ form.hersteller }}" onChange="{{ fHersteller }}"></label>
+<div style="display: flex; gap: 8px">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Material *
+<input type="text" value="{{ form.material }}" onChange="{{ fMaterial }}"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Produktbezeichnung
+<input type="text" value="{{ form.produkt }}" onChange="{{ fProdukt }}"></label>
+</div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Farbname *
+<input type="text" value="{{ form.farbname }}" onChange="{{ fFarbname }}"></label>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 14px; color: #495057">Farbwert *</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<sc-for list="{{ palette }}" as="p" hint-placeholder-count="10">
+<button onClick="{{ p.pick }}" aria-label="{{ p.name }}" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ p.wert }}; box-shadow: 0 0 0 3px {{ p.ring }}"></button>
+</sc-for>
+<label style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #495057">eigener Ton
+<input type="color" value="{{ form.farbwert }}" onChange="{{ fFarbwert }}" style="width: 44px; height: 44px; padding: 0; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff"></label>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Nenngewicht in g *
+<input type="number" min="50" step="50" value="{{ form.nenn }}" onChange="{{ fNenn }}"></label>
+<div style="display: flex; gap: 6px">
+<sc-for list="{{ groessen }}" as="g" hint-placeholder-count="4">
+<button onClick="{{ g.pick }}" style="min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; border-radius: 22px; background: {{ g.bg }}; color: {{ g.fg }}; font-size: 14px">{{ g.text }}</button>
+</sc-for>
+</div>
+</div>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px"><input type="checkbox" checked="{{ form.ungeoeffnet }}" onChange="{{ fUngeoeffnet }}">ungeöffnet</label>
+<sc-if value="{{ zeigeRest }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Restmenge in g
+<input type="number" min="0" step="50" value="{{ form.rest }}" onChange="{{ fRest }}"></label>
+</sc-if>
+<sc-if value="{{ istNeu }}" hint-placeholder-val="{{ true }}">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Anzahl
+<input type="number" min="1" max="20" value="{{ form.anzahl }}" onChange="{{ fAnzahl }}"></label>
+</sc-if>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Notiz (für Freunde sichtbar)
+<textarea rows="2" value="{{ form.notiz }}" onChange="{{ fNotiz }}"></textarea></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px"><input type="checkbox" checked="{{ form.verborgen }}" onChange="{{ fVerborgen }}">vor Freunden verbergen</label>
+<button onClick="{{ speichern }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">Speichern</button>
+<sc-if value="{{ istNeu }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ speichernWeiter }}" style="min-height: 44px; border: 1px solid #0a58ca; border-radius: 6px; background: #ffffff; color: #0a58ca; font-weight: 600">Speichern und weiteres anlegen</button>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isKreis }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Suche im ganzen Kreis
+<input type="search" placeholder="z. B. petg schwarz" value="{{ kreisQ }}" onChange="{{ setKreisQ }}"></label>
+<sc-if value="{{ kreisSucht }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ kreisTreffer }}" as="t" hint-placeholder-count="2">
+<button onClick="{{ t.ask }}" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ t.farbwert }}"></span>
+<span style="flex: 1"><span style="display: block; font-weight: 600; font-size: 15px">{{ t.titel }}</span><span style="display: block; font-size: 14px; color: #495057">{{ t.zeile }}</span></span>
+<span style="font-weight: 600">{{ t.restText }}</span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ kreisLeer }}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; color: #495057">Niemand im Kreis hat dazu etwas freigegeben.</div></sc-if>
+</sc-if>
+<sc-if value="{{ kreisListe }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ freunde }}" as="fr" hint-placeholder-count="3">
+<button onClick="{{ fr.open }}" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 50%; background: #cfe2ff; color: #084298; display: flex; align-items: center; justify-content: center; font-weight: 600">{{ fr.initial }}</span>
+<span style="flex: 1"><span style="display: block; font-weight: 600">{{ fr.name }}</span><span style="display: block; font-size: 14px; color: #495057">{{ fr.anzahl }}</span></span>
+<span aria-hidden="true" style="color: #495057">›</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isFreund }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ freundLeer }}" hint-placeholder-val="{{ false }}"><div style="padding: 32px 12px; text-align: center; color: #495057">Kein Filament freigegeben.</div></sc-if>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ freundFilamente }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.ask }}" style="display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ t.farbwert }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-weight: 600; font-size: 15px">{{ t.titel }}</span>
+<span style="font-size: 14px; color: #495057">{{ t.farbname }}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-if value="{{ t.ungeoeffnet }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #d1e7dd; color: #0f5132">ungeöffnet</span></sc-if>
+<sc-if value="{{ t.verliehen }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #e2d9f3; color: #3d0a91">verliehen</span></sc-if>
+</span>
+<sc-if value="{{ t.hatNotiz }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #495057">„{{ t.notiz }}“</span></sc-if>
+</span>
+<span style="flex: none; text-align: right; display: flex; flex-direction: column"><span style="font-weight: 600">{{ t.restText }}</span><span style="font-size: 12px; color: #495057">{{ t.nennText }}</span></span>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ freundVoll }}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; color: #495057">Tipp auf ein Filament stellt eine Anfrage.</div></sc-if>
+</sc-if>
+
+<sc-if value="{{ isAnfragen }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; font-weight: 600; color: #495057">An dich</div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ eingegangen }}" as="a" hint-placeholder-count="2">
+<button onClick="{{ a.open }}" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ a.farbwert }}"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ a.label }}</span><span style="display: block; font-size: 14px; color: #495057">{{ a.zeile }}</span></span>
+<span style="flex: none; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: {{ a.bg }}; color: {{ a.fg }}">{{ a.zustand }}</span>
+</button>
+</sc-for>
+</div>
+<div style="font-size: 13px; font-weight: 600; color: #495057">Von dir</div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ gestellt }}" as="a" hint-placeholder-count="2">
+<button onClick="{{ a.open }}" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ a.farbwert }}"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; font-size: 15px">{{ a.label }}</span><span style="display: block; font-size: 14px; color: #495057">{{ a.zeile }}</span></span>
+<span style="flex: none; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: {{ a.bg }}; color: {{ a.fg }}">{{ a.zustand }}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDetail }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ d.farbwert }}"></span>
+<span style="flex: 1; font-weight: 600">{{ d.label }}</span>
+<span style="font-size: 12px; padding: 2px 8px; border-radius: 10px; background: {{ d.bg }}; color: {{ d.fg }}">{{ d.zustand }}</span>
+</div>
+<div style="font-size: 14px; color: #495057">{{ d.wer }}</div>
+<div style="font-size: 14px">Menge: {{ d.mengeText }}</div>
+<div style="font-size: 14px">Nachricht: {{ d.nachricht }}</div>
+<sc-if value="{{ dHatBestand }}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; color: #495057">Deine Restmenge: {{ d.restText }}</div></sc-if>
+</div>
+<sc-if value="{{ dBrauchtMenge }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">{{ d.mengeLabel }}
+<input type="number" min="0" step="10" value="{{ detailMenge }}" onChange="{{ setDetailMenge }}"></label>
+</sc-if>
+<sc-if value="{{ dAnnehmen }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aAnnehmen }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">Annehmen</button></sc-if>
+<sc-if value="{{ dUebergeben }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aUebergeben }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">Übergeben (verleihen)</button></sc-if>
+<sc-if value="{{ dWartet }}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; color: #495057">Das Filament ist gerade verliehen. Übergeben geht erst, wenn es zurück ist.</div></sc-if>
+<sc-if value="{{ dAbgeben }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ aTeil }}" style="min-height: 44px; border: 1px solid #0a58ca; border-radius: 6px; background: #ffffff; color: #0a58ca; font-weight: 600">Teilmenge abgeben</button>
+<button onClick="{{ aGanz }}" style="min-height: 44px; border: 1px solid #0a58ca; border-radius: 6px; background: #ffffff; color: #0a58ca; font-weight: 600">Ganzes Filament verschenken</button>
+</sc-if>
+<sc-if value="{{ dZurueck }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aZurueck }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">Zurückgegeben</button></sc-if>
+<sc-if value="{{ dAblehnen }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aAblehnen }}" style="min-height: 44px; border: 1px solid #b02a37; border-radius: 6px; background: #ffffff; color: #b02a37; font-weight: 600">Ablehnen</button></sc-if>
+<sc-if value="{{ dZurueckziehen }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aZurueckziehen }}" style="min-height: 44px; border: 1px solid #b02a37; border-radius: 6px; background: #ffffff; color: #b02a37; font-weight: 600">Anfrage zurückziehen</button></sc-if>
+<sc-if value="{{ dLoeschen }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aLoeschen }}" style="min-height: 44px; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff; color: #212529">Aus meiner Liste löschen</button></sc-if>
+<sc-if value="{{ dSimulieren }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px dashed #6c757d; border-radius: 8px">
+<div style="font-size: 13px; color: #495057">Nur im Prototyp: Die Gegenseite spielst du selbst.</div>
+<button onClick="{{ aSimulieren }}" style="min-height: 44px; border: 1px solid #6c757d; border-radius: 6px; background: #ffffff; color: #212529">{{ d.simText }}</button>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isMehr }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; font-weight: 600; color: #495057">Freigabe: Wer sieht meinen Bestand</div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden">
+<sc-for list="{{ freigabeListe }}" as="fr" hint-placeholder-count="3">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px; border-bottom: 1px solid #e9ecef"><span style="flex: 1">{{ fr.name }}</span><input type="checkbox" checked="{{ fr.an }}" onChange="{{ fr.toggle }}"></label>
+</sc-for>
+</div>
+<div style="font-size: 13px; color: #495057">Neue Mitglieder des Kreises sehen deinen Bestand, bis du sie herausnimmst. Herausgenommene bekommen keinen Hinweis.</div>
+<div style="font-size: 13px; font-weight: 600; color: #495057">Konto</div>
+<div style="padding: 12px; background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; font-size: 14px; color: #495057">Nutzername, E-Mail und Passwort ändern (nicht Teil dieses Prototyps).</div>
+<div style="font-size: 13px; color: #495057">Filamentdaten: Open Filament Database.</div>
+</sc-if>
+
+</main>
+
+<nav aria-label="Hauptnavigation" style="display: flex; background: #ffffff; border-top: 1px solid #dee2e6">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+<button onClick="{{ t.go }}" style="flex: 1; min-height: 56px; border: 0; border-top: 3px solid {{ t.strich }}; background: #ffffff; color: {{ t.farbe }}; font-size: 14px; font-weight: {{ t.gewicht }}">{{ t.text }}</button>
+</sc-for>
+</nav>
+
+<sc-if value="{{ sheetOffen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; flex-direction: column; justify-content: flex-end">
+<div role="dialog" aria-label="Restmenge" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #ffffff; border-radius: 16px 16px 0 0">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #adb5bd; background: {{ sheet.farbwert }}"></span>
+<span style="flex: 1"><span style="display: block; font-weight: 600">{{ sheet.titel }}</span><span style="display: block; font-size: 14px; color: #495057">{{ sheet.farbname }}</span></span>
+</div>
+<div style="font-size: 28px; font-weight: 600; text-align: center">{{ sheet.restText }}</div>
+<label style="display: flex; flex-direction: column; font-size: 14px; color: #495057">Restmenge setzen (50-g-Schritte)
+<input type="range" min="0" max="{{ sheet.nenn }}" step="50" value="{{ sheetRest }}" onChange="{{ setSheetRest }}"></label>
+<div style="display: flex; gap: 8px; align-items: flex-end">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">genau in g
+<input type="number" min="0" max="{{ sheet.nenn }}" value="{{ sheetRest }}" onChange="{{ setSheetRest }}"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">verbraucht in g
+<input type="number" min="0" placeholder="z. B. 137" value="{{ verbraucht }}" onChange="{{ setVerbraucht }}"></label>
+<button onClick="{{ abziehen }}" style="min-height: 44px; padding: 0 12px; border: 1px solid #0a58ca; border-radius: 6px; background: #ffffff; color: #0a58ca">Abziehen</button>
+</div>
+<button onClick="{{ sheetSpeichern }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">Restmenge speichern</button>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ sheetBearbeiten }}" style="flex: 1; min-height: 44px; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff">Bearbeiten</button>
+<button onClick="{{ sheetDuplizieren }}" style="flex: 1; min-height: 44px; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff">Duplizieren</button>
+<button onClick="{{ sheetZu }}" style="flex: 1; min-height: 44px; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff">Schließen</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ reqOffen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; flex-direction: column; justify-content: flex-end">
+<div role="dialog" aria-label="Anfrage stellen" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #ffffff; border-radius: 16px 16px 0 0">
+<div style="font-weight: 600">Anfrage an {{ req.freund }}</div>
+<div style="font-size: 14px; color: #495057">{{ req.titel }}, {{ req.farbname }} ({{ req.restText }})</div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Menge in g (freiwillig)
+<input type="number" min="0" step="10" value="{{ reqMenge }}" onChange="{{ setReqMenge }}"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #495057">Nachricht (freiwillig)
+<textarea rows="2" value="{{ reqText }}" onChange="{{ setReqText }}"></textarea></label>
+<button onClick="{{ reqSenden }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">Anfrage stellen</button>
+<button onClick="{{ reqZu }}" style="min-height: 44px; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff">Abbrechen</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ confirmOffen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; padding: 24px">
+<div role="alertdialog" aria-label="Filament aufgebraucht" style="display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #ffffff; border-radius: 12px">
+<div style="font-weight: 600; font-size: 18px">Filament aufgebraucht, löschen?</div>
+<div style="font-size: 14px; color: #495057">{{ confirmText }} Bei „Behalten“ bleibt es mit 0 g im Bestand.</div>
+<button onClick="{{ confirmJa }}" style="min-height: 44px; border: 0; border-radius: 6px; background: #b02a37; color: #ffffff; font-weight: 600">Löschen</button>
+<button onClick="{{ confirmNein }}" style="min-height: 44px; border: 1px solid #adb5bd; border-radius: 6px; background: #ffffff">Behalten</button>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = {
+    screen: 'bestand', q: '', kreisQ: '', freund: null,
+    sheetId: null, sheetRest: 0, verbraucht: '', confirmId: null,
+    form: null, req: null, reqMenge: '', reqText: '',
+    detailId: null, detailMenge: '', nextId: 100,
+    freigabe: { Anna: true, Ben: true, Mira: true },
+    filamente: [
+      { id: 1, hersteller: 'Prusament', material: 'PLA', produkt: 'Galaxy', farbname: 'Galaxy Black', farbwert: '#3a3a40', nenn: 1000, rest: 650, ungeoeffnet: false, verborgen: false, notiz: '', verliehenAn: null },
+      { id: 2, hersteller: 'Prusament', material: 'PLA', produkt: 'Galaxy', farbname: 'Galaxy Black', farbwert: '#3a3a40', nenn: 1000, rest: 1000, ungeoeffnet: true, verborgen: false, notiz: '', verliehenAn: null },
+      { id: 3, hersteller: 'eSUN', material: 'PETG', produkt: 'Solid', farbname: 'Schwarz', farbwert: '#111111', nenn: 1000, rest: 400, ungeoeffnet: false, verborgen: false, notiz: 'liegt in der Trockenbox', verliehenAn: null },
+      { id: 4, hersteller: 'Polymaker', material: 'PLA', produkt: 'PolyTerra', farbname: 'Sakura Pink', farbwert: '#f2b6c6', nenn: 1000, rest: 800, ungeoeffnet: false, verborgen: false, notiz: '', verliehenAn: 'Ben' },
+      { id: 5, hersteller: 'Extrudr', material: 'TPU', produkt: 'Flex Medium', farbname: 'Signalrot', farbwert: '#c8102e', nenn: 750, rest: 100, ungeoeffnet: false, verborgen: false, notiz: '', verliehenAn: null },
+      { id: 6, hersteller: 'Fiberlogy', material: 'PA12', produkt: 'CF15', farbname: 'Carbon', farbwert: '#2b2b2b', nenn: 500, rest: 450, ungeoeffnet: false, verborgen: true, notiz: '', verliehenAn: null }
+    ],
+    anfragen: [
+      { id: 50, richtung: 'ein', partner: 'Anna', filamentId: 3, label: 'eSUN PETG Solid, Schwarz', farbwert: '#111111', menge: '200', nachricht: 'Für eine Gehäuseplatte, etwa 200 g.', zustand: 'offen' },
+      { id: 51, richtung: 'ein', partner: 'Ben', filamentId: 4, label: 'Polymaker PLA PolyTerra, Sakura Pink', farbwert: '#f2b6c6', menge: '', nachricht: '', zustand: 'übergeben' },
+      { id: 52, richtung: 'aus', partner: 'Anna', filamentId: null, label: 'Extrudr PLA GreenTEC Pro, Natur', farbwert: '#e8dcc0', menge: '300', nachricht: 'Brauche es am Wochenende.', zustand: 'angenommen' },
+      { id: 53, richtung: 'aus', partner: 'Mira', filamentId: null, label: 'Fiberlogy ASA, Graphit', farbwert: '#4a4a4a', menge: '', nachricht: '', zustand: 'hinfällig' }
+    ]
+  };
+
+  kreis() {
+    return [
+      { name: 'Anna', filamente: [
+        { titel: 'Extrudr PLA GreenTEC Pro', farbname: 'Natur', farbwert: '#e8dcc0', nenn: 800, rest: 600, ungeoeffnet: false, verliehen: false, notiz: 'kompostierbar, druckt bei 215 °C' },
+        { titel: 'Bambu Lab PETG HF', farbname: 'Schwarz', farbwert: '#101010', nenn: 1000, rest: 1000, ungeoeffnet: true, verliehen: false, notiz: '' },
+        { titel: 'Prusament PETG', farbname: 'Prusa Orange', farbwert: '#f5681e', nenn: 1000, rest: 350, ungeoeffnet: false, verliehen: true, notiz: '' }
+      ] },
+      { name: 'Ben', filamente: [
+        { titel: 'SUNLU PLA+', farbname: 'Weiß', farbwert: '#f5f5f5', nenn: 1000, rest: 900, ungeoeffnet: false, verliehen: false, notiz: '' },
+        { titel: 'eSUN PETG Solid', farbname: 'Schwarz', farbwert: '#111111', nenn: 1000, rest: 250, ungeoeffnet: false, verliehen: false, notiz: 'Rest, gern aufbrauchen' }
+      ] },
+      { name: 'Mira', filamente: [] }
+    ];
+  }
+
+  katalog() {
+    return [
+      { hersteller: 'Prusament', material: 'PLA', produkt: 'Galaxy', farbname: 'Galaxy Black', farbwert: '#3a3a40', groessen: [1000, 2000] },
+      { hersteller: 'Prusament', material: 'PETG', produkt: '', farbname: 'Prusa Orange', farbwert: '#f5681e', groessen: [1000, 2000] },
+      { hersteller: 'Polymaker', material: 'PLA', produkt: 'PolyTerra', farbname: 'Sakura Pink', farbwert: '#f2b6c6', groessen: [1000, 3000] },
+      { hersteller: 'Polymaker', material: 'PLA', produkt: 'PolyTerra', farbname: 'Forest Green', farbwert: '#3f6b4f', groessen: [1000, 3000] },
+      { hersteller: 'eSUN', material: 'PETG', produkt: 'Solid', farbname: 'Schwarz', farbwert: '#111111', groessen: [1000] },
+      { hersteller: 'Bambu Lab', material: 'PLA', produkt: 'Basic', farbname: 'Jade White', farbwert: '#f4f4f0', groessen: [1000] },
+      { hersteller: 'Extrudr', material: 'TPU', produkt: 'Flex Medium', farbname: 'Signalrot', farbwert: '#c8102e', groessen: [750] },
+      { hersteller: 'Das Filament', material: 'PLA', produkt: '', farbname: 'Himmelblau', farbwert: '#5aa9e6', groessen: [800] }
+    ];
+  }
+
+  titelVon(f) { return f.hersteller + ' ' + f.material + (f.produkt ? ' ' + f.produkt : ''); }
+  istFinal(z) { return ['abgelehnt', 'zurückgezogen', 'zurückgegeben', 'abgegeben', 'hinfällig'].indexOf(z) >= 0; }
+  farben(z) {
+    const m = { 'offen': ['#fff3cd', '#664d03'], 'angenommen': ['#cfe2ff', '#084298'], 'übergeben': ['#e2d9f3', '#3d0a91'], 'zurückgegeben': ['#d1e7dd', '#0f5132'], 'abgegeben': ['#d1e7dd', '#0f5132'], 'abgelehnt': ['#f8d7da', '#842029'] };
+    return m[z] || ['#e9ecef', '#495057'];
+  }
+  hinfaellig(anfragen, test) {
+    return anfragen.map((a) => (a.richtung === 'ein' && !this.istFinal(a.zustand) && test(a)) ? Object.assign({}, a, { zustand: 'hinfällig' }) : a);
+  }
+  leeresForm(extra) {
+    return Object.assign({ hersteller: '', material: '', produkt: '', farbname: '', farbwert: '#212529', nenn: 1000, rest: 1000, ungeoeffnet: true, anzahl: 1, notiz: '', verborgen: false, editId: null, groessen: [250, 750, 1000, 2000] }, extra || {});
+  }
+  setForm(k, v) { this.setState({ form: Object.assign({}, this.state.form, { [k]: v }) }); }
+
+  speichern(weiter) {
+    const s = this.state, f = s.form;
+    const nenn = Number(f.nenn) || 1000;
+    const daten = { hersteller: f.hersteller || 'Unbekannt', material: f.material || 'PLA', produkt: f.produkt, farbname: f.farbname || 'Ohne Namen', farbwert: f.farbwert, nenn: nenn, rest: f.ungeoeffnet ? nenn : Math.max(0, Math.min(Number(f.rest) || 0, nenn)), ungeoeffnet: !!f.ungeoeffnet, verborgen: !!f.verborgen, notiz: f.notiz };
+    let filamente, anfragen = s.anfragen, nextId = s.nextId;
+    if (f.editId) {
+      filamente = s.filamente.map((x) => x.id === f.editId ? Object.assign({}, x, daten) : x);
+      if (daten.verborgen) anfragen = this.hinfaellig(anfragen, (a) => a.filamentId === f.editId);
+    } else {
+      const neu = [];
+      const n = Math.max(1, Math.min(20, Number(f.anzahl) || 1));
+      for (let i = 0; i < n; i++) neu.push(Object.assign({ id: nextId++, verliehenAn: null }, daten));
+      filamente = neu.concat(s.filamente);
+    }
+    this.setState({ filamente: filamente, anfragen: anfragen, nextId: nextId, form: null, q: '', screen: weiter ? 'anlegen' : 'bestand' });
+  }
+
+  loescheFilament(id) {
+    const s = this.state;
+    this.setState({ filamente: s.filamente.filter((x) => x.id !== id), anfragen: this.hinfaellig(s.anfragen, (a) => a.filamentId === id), confirmId: null });
+  }
+
+  schritt(id, zustand, aendern) {
+    const s = this.state;
+    let filamente = s.filamente, anfragen = s.anfragen, confirmId = null;
+    const a = anfragen.find((x) => x.id === id);
+    if (aendern && a.filamentId) {
+      filamente = filamente.map((x) => {
+        if (x.id !== a.filamentId) return x;
+        const y = aendern(Object.assign({}, x), a);
+        if (y.rest === 0) confirmId = y.id;
+        return y;
+      });
+    }
+    anfragen = anfragen.map((x) => x.id === id ? Object.assign({}, x, { zustand: zustand }) : x);
+    this.setState({ filamente: filamente, anfragen: anfragen, confirmId: confirmId, detailMenge: '' });
+  }
+
+  renderVals() {
+    const s = this.state;
+    const scr = s.screen;
+    const tabVon = { bestand: 'bestand', anlegen: 'bestand', formular: 'bestand', kreis: 'kreis', freund: 'kreis', anfragen: 'anfragen', detail: 'anfragen', mehr: 'mehr' }[scr];
+    const zurueckNach = { anlegen: 'bestand', formular: (s.form && s.form.editId) ? 'bestand' : 'anlegen', freund: 'kreis', detail: 'anfragen' }[scr];
+
+    const filamente = s.filamente.map((f) => Object.assign({}, f, {
+      titel: this.titelVon(f), restText: f.rest + ' g', nennText: 'von ' + f.nenn + ' g',
+      pct: Math.round(100 * f.rest / f.nenn) + '%', hasVerliehen: !!f.verliehenAn, verliehenText: 'verliehen an ' + f.verliehenAn,
+      open: () => this.setState({ sheetId: f.id, sheetRest: f.rest, verbraucht: '' })
+    }));
+    const summe = s.filamente.reduce((n, f) => n + f.rest, 0);
+
+    const q = s.q.trim().toLowerCase();
+    const passt = (t) => q.split(/\s+/).every((w) => t.toLowerCase().indexOf(w) >= 0);
+    const eigeneTreffer = q ? s.filamente.filter((f) => passt(this.titelVon(f) + ' ' + f.farbname)).slice(0, 3).map((f) => ({
+      titel: this.titelVon(f), farbname: f.farbname, farbwert: f.farbwert,
+      pick: () => this.setState({ screen: 'formular', form: this.leeresForm(Object.assign({}, f, { editId: null, rest: f.nenn, ungeoeffnet: true, verborgen: false })) })
+    })) : [];
+    const katalogTreffer = this.katalog().filter((k) => passt(this.titelVon(k) + ' ' + k.farbname)).map((k) => ({
+      titel: this.titelVon(k), farbname: k.farbname, farbwert: k.farbwert,
+      pick: () => this.setState({ screen: 'formular', form: this.leeresForm(Object.assign({}, k, { nenn: k.groessen[0], rest: k.groessen[0] })) })
+    }));
+
+    const form = s.form || this.leeresForm();
+    const palette = [['Schwarz', '#111111'], ['Weiß', '#ffffff'], ['Grau', '#8a8d91'], ['Rot', '#d62828'], ['Orange', '#f77f00'], ['Gelb', '#fcd116'], ['Grün', '#2a9d4b'], ['Blau', '#1d6fd6'], ['Violett', '#7b2cbf'], ['Natur', '#e8dcc0']].map((p) => ({
+      name: p[0], wert: p[1], ring: form.farbwert === p[1] ? '#0d6efd' : 'transparent',
+      pick: () => this.setState({ form: Object.assign({}, form, { farbwert: p[1], farbname: form.farbname || p[0] }) })
+    }));
+    const groessen = form.groessen.map((g) => {
+      const an = Number(form.nenn) === g;
+      return { text: g + ' g', bg: an ? '#0d6efd' : '#ffffff', fg: an ? '#ffffff' : '#212529', pick: () => this.setState({ form: Object.assign({}, form, { nenn: g, rest: g }) }) };
+    });
+    const feld = (k) => (e) => this.setForm(k, e.target.value);
+    const haken = (k) => (e) => this.setForm(k, e.target.checked);
+
+    const kq = s.kreisQ.trim().toLowerCase();
+    const kpasst = (t) => kq.split(/\s+/).every((w) => t.toLowerCase().indexOf(w) >= 0);
+    const fremd = (fr, t) => Object.assign({}, t, {
+      restText: t.rest + ' g', nennText: 'von ' + t.nenn + ' g', hatNotiz: !!t.notiz, zeile: t.farbname + ' · bei ' + fr.name,
+      ask: () => this.setState({ req: { freund: fr.name, titel: t.titel, farbname: t.farbname, farbwert: t.farbwert, restText: t.rest + ' g' }, reqMenge: '', reqText: '' })
+    });
+    const kreis = this.kreis();
+    const kreisTreffer = [];
+    if (kq) kreis.forEach((fr) => fr.filamente.forEach((t) => { if (kpasst(t.titel + ' ' + t.farbname)) kreisTreffer.push(fremd(fr, t)); }));
+    const freunde = kreis.map((fr) => ({
+      name: fr.name, initial: fr.name.charAt(0),
+      anzahl: fr.filamente.length ? fr.filamente.length + ' Filamente' : 'Kein Filament freigegeben',
+      open: () => this.setState({ screen: 'freund', freund: fr.name })
+    }));
+    const freund = kreis.find((fr) => fr.name === s.freund) || { name: '', filamente: [] };
+    const freundFilamente = freund.filamente.map((t) => fremd(freund, t));
+
+    const zeile = (a) => {
+      const c = this.farben(a.zustand);
+      return Object.assign({}, a, { bg: c[0], fg: c[1], zeile: (a.richtung === 'ein' ? 'von ' : 'an ') + a.partner + (a.menge ? ' · ' + a.menge + ' g' : ''), open: () => this.setState({ screen: 'detail', detailId: a.id, detailMenge: a.menge || '' }) });
+    };
+    const eingegangen = s.anfragen.filter((a) => a.richtung === 'ein').map(zeile);
+    const gestellt = s.anfragen.filter((a) => a.richtung === 'aus').map(zeile);
+
+    const da = s.anfragen.find((a) => a.id === s.detailId);
+    const dfil = da ? s.filamente.find((f) => f.id === da.filamentId) : null;
+    const ein = !!da && da.richtung === 'ein', aus = !!da && da.richtung === 'aus';
+    const z = da ? da.zustand : '';
+    const dc = this.farben(z);
+    const simNach = { 'offen': 'angenommen', 'angenommen': 'übergeben', 'übergeben': 'zurückgegeben' }[z];
+    const d = da ? {
+      label: da.label, farbwert: da.farbwert, zustand: z, bg: dc[0], fg: dc[1],
+      wer: ein ? 'Anfrage von ' + da.partner : 'Deine Anfrage an ' + da.partner,
+      mengeText: da.menge ? da.menge + ' g' : 'keine Angabe', nachricht: da.nachricht || 'keine',
+      restText: dfil ? dfil.rest + ' g von ' + dfil.nenn + ' g' : '',
+      mengeLabel: z === 'übergeben' ? 'Verbrauchte Menge in g' : 'Abgegebene Menge in g',
+      simText: da.partner + ' setzt auf „' + simNach + '“'
+    } : {};
+    const menge = Math.max(0, Number(s.detailMenge) || 0);
+    const sheetF = s.filamente.find((f) => f.id === s.sheetId);
+    const sheet = sheetF ? { titel: this.titelVon(sheetF), farbname: sheetF.farbname, farbwert: sheetF.farbwert, nenn: sheetF.nenn, restText: s.sheetRest + ' g von ' + sheetF.nenn + ' g' } : {};
+    const confirmF = s.filamente.find((f) => f.id === s.confirmId);
+
+    const titel = { bestand: 'Mein Bestand', anlegen: 'Filament anlegen', formular: form.editId ? 'Filament bearbeiten' : 'Neues Filament', kreis: 'Kreis', freund: 'Bestand von ' + freund.name, anfragen: 'Anfragen', detail: 'Anfrage', mehr: 'Mehr' }[scr];
+    const tabs = [['bestand', 'Bestand'], ['kreis', 'Kreis'], ['anfragen', 'Anfragen'], ['mehr', 'Mehr']].map((t) => {
+      const an = tabVon === t[0];
+      return { text: t[1], farbe: an ? '#0a58ca' : '#495057', gewicht: an ? 600 : 400, strich: an ? '#0d6efd' : '#ffffff', go: () => this.setState({ screen: t[0], sheetId: null, req: null }) };
+    });
+
+    return {
+      titel: titel, tabs: tabs, showBack: !!zurueckNach, back: () => this.setState({ screen: zurueckNach }),
+      isBestand: scr === 'bestand', isAnlegen: scr === 'anlegen', isFormular: scr === 'formular', isKreis: scr === 'kreis', isFreund: scr === 'freund', isAnfragen: scr === 'anfragen', isDetail: scr === 'detail' && !!da, isMehr: scr === 'mehr',
+      filamente: filamente, bestandSumme: s.filamente.length + ' Filamente · ' + summe + ' g',
+      goAnlegen: () => this.setState({ screen: 'anlegen', q: '' }),
+      q: s.q, setQ: (e) => this.setState({ q: e.target.value }),
+      eigeneTreffer: eigeneTreffer, hasEigene: eigeneTreffer.length > 0, katalogTreffer: katalogTreffer, keineTreffer: katalogTreffer.length === 0,
+      ohneVorschlag: () => this.setState({ screen: 'formular', form: this.leeresForm(katalogTreffer.length === 0 ? { hersteller: s.q } : {}) }),
+      form: form, palette: palette, groessen: groessen, zeigeRest: !form.ungeoeffnet, istNeu: !form.editId,
+      fHersteller: feld('hersteller'), fMaterial: feld('material'), fProdukt: feld('produkt'), fFarbname: feld('farbname'), fFarbwert: feld('farbwert'), fNenn: feld('nenn'), fRest: feld('rest'), fAnzahl: feld('anzahl'), fNotiz: feld('notiz'),
+      fUngeoeffnet: haken('ungeoeffnet'), fVerborgen: haken('verborgen'),
+      speichern: () => this.speichern(false), speichernWeiter: () => this.speichern(true),
+      kreisQ: s.kreisQ, setKreisQ: (e) => this.setState({ kreisQ: e.target.value }), kreisSucht: !!kq, kreisListe: !kq, kreisTreffer: kreisTreffer, kreisLeer: !!kq && kreisTreffer.length === 0,
+      freunde: freunde, freundFilamente: freundFilamente, freundLeer: freundFilamente.length === 0, freundVoll: freundFilamente.length > 0,
+      eingegangen: eingegangen, gestellt: gestellt,
+      d: d, detailMenge: s.detailMenge, setDetailMenge: (e) => this.setState({ detailMenge: e.target.value }),
+      dHatBestand: ein && !!dfil,
+      dBrauchtMenge: ein && (z === 'angenommen' || z === 'übergeben'),
+      dAnnehmen: ein && z === 'offen',
+      dUebergeben: ein && z === 'angenommen' && !!dfil && !dfil.verliehenAn,
+      dWartet: ein && z === 'angenommen' && !!dfil && !!dfil.verliehenAn,
+      dAbgeben: ein && z === 'angenommen',
+      dZurueck: ein && z === 'übergeben',
+      dAblehnen: ein && (z === 'offen' || z === 'angenommen'),
+      dZurueckziehen: aus && (z === 'offen' || z === 'angenommen'),
+      dLoeschen: !!da && this.istFinal(z),
+      dSimulieren: aus && !!simNach,
+      aAnnehmen: () => this.schritt(da.id, 'angenommen'),
+      aAblehnen: () => this.schritt(da.id, 'abgelehnt'),
+      aUebergeben: () => this.schritt(da.id, 'übergeben', (f, a) => { f.verliehenAn = a.partner; return f; }),
+      aZurueck: () => this.schritt(da.id, 'zurückgegeben', (f) => { f.verliehenAn = null; if (menge > 0) { f.rest = Math.max(0, f.rest - menge); f.ungeoeffnet = false; } return f; }),
+      aTeil: () => this.schritt(da.id, 'abgegeben', (f) => { f.rest = Math.max(0, f.rest - menge); f.ungeoeffnet = false; return f; }),
+      aGanz: () => {
+        const rest = s.anfragen.map((x) => x.id === da.id ? Object.assign({}, x, { zustand: 'abgegeben' }) : x);
+        this.setState({ filamente: s.filamente.filter((f) => f.id !== da.filamentId), anfragen: this.hinfaellig(rest, (a) => a.filamentId === da.filamentId) });
+      },
+      aZurueckziehen: () => this.schritt(da.id, 'zurückgezogen'),
+      aSimulieren: () => this.schritt(da.id, simNach),
+      aLoeschen: () => this.setState({ anfragen: s.anfragen.filter((x) => x.id !== da.id), screen: 'anfragen', detailId: null }),
+      freigabeListe: kreis.map((fr) => ({ name: fr.name, an: !!s.freigabe[fr.name], toggle: (e) => {
+        const an = e.target.checked;
+        this.setState({ freigabe: Object.assign({}, s.freigabe, { [fr.name]: an }), anfragen: an ? s.anfragen : this.hinfaellig(s.anfragen, (a) => a.partner === fr.name) });
+      } })),
+      sheetOffen: !!sheetF, sheet: sheet, sheetRest: s.sheetRest, verbraucht: s.verbraucht,
+      setSheetRest: (e) => this.setState({ sheetRest: Math.max(0, Math.min(Number(e.target.value) || 0, sheetF.nenn)) }),
+      setVerbraucht: (e) => this.setState({ verbraucht: e.target.value }),
+      abziehen: () => this.setState({ sheetRest: Math.max(0, s.sheetRest - (Number(s.verbraucht) || 0)), verbraucht: '' }),
+      sheetSpeichern: () => this.setState({
+        filamente: s.filamente.map((f) => f.id === sheetF.id ? Object.assign({}, f, { rest: s.sheetRest, ungeoeffnet: f.ungeoeffnet && s.sheetRest === f.rest }) : f),
+        sheetId: null, confirmId: s.sheetRest === 0 ? sheetF.id : null
+      }),
+      sheetBearbeiten: () => this.setState({ sheetId: null, screen: 'formular', form: this.leeresForm(Object.assign({}, sheetF, { editId: sheetF.id })) }),
+      sheetDuplizieren: () => this.setState({ sheetId: null, screen: 'formular', form: this.leeresForm(Object.assign({}, sheetF, { editId: null, rest: sheetF.nenn, ungeoeffnet: true })) }),
+      sheetZu: () => this.setState({ sheetId: null }),
+      reqOffen: !!s.req, req: s.req || {}, reqMenge: s.reqMenge, reqText: s.reqText,
+      setReqMenge: (e) => this.setState({ reqMenge: e.target.value }), setReqText: (e) => this.setState({ reqText: e.target.value }),
+      reqZu: () => this.setState({ req: null }),
+      reqSenden: () => this.setState({
+        anfragen: [{ id: s.nextId, richtung: 'aus', partner: s.req.freund, filamentId: null, label: s.req.titel + ', ' + s.req.farbname, farbwert: s.req.farbwert, menge: s.reqMenge, nachricht: s.reqText, zustand: 'offen' }].concat(s.anfragen),
+        nextId: s.nextId + 1, req: null, screen: 'anfragen'
+      }),
+      confirmOffen: !!confirmF, confirmText: confirmF ? this.titelVon(confirmF) + ', ' + confirmF.farbname + '.' : '',
+      confirmJa: () => this.loescheFilament(s.confirmId), confirmNein: () => this.setState({ confirmId: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

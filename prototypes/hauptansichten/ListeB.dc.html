@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bestandsliste, nach Material gruppiert</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#212529}
+button{font:inherit;color:inherit}
+a{color:#0a58ca}a:hover{color:#084298}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #f8f9fa; font-size: 16px; line-height: 1.4">
+<header style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px; background: #ffffff; border-bottom: 1px solid #dee2e6">
+<h1 style="margin: 0; font-size: 19px; font-weight: 600; flex: 1">Mein Bestand</h1>
+<button style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #0d6efd; color: #ffffff; font-weight: 600">+ Filament</button>
+</header>
+<div style="display: flex; gap: 6px; padding: 10px 12px; background: #ffffff; border-bottom: 1px solid #dee2e6; overflow-x: auto">
+<button style="flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 1px solid #0d6efd; border-radius: 22px; background: #0d6efd; color: #ffffff; font-size: 14px">Alle 6</button>
+<button style="flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; border-radius: 22px; background: #ffffff; font-size: 14px">PLA 3</button>
+<button style="flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; border-radius: 22px; background: #ffffff; font-size: 14px">PETG 1</button>
+<button style="flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; border-radius: 22px; background: #ffffff; font-size: 14px">TPU 1</button>
+<button style="flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 1px solid #adb5bd; border-radius: 22px; background: #ffffff; font-size: 14px">PA12 1</button>
+</div>
+<main style="flex: 1; overflow-y: auto; display: flex; flex-direction: column">
+
+<div style="display: flex; justify-content: space-between; padding: 14px 12px 6px; font-size: 13px; font-weight: 600; color: #495057"><span>PLA</span><span>3 Filamente · 2450 g</span></div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border-top: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6">
+<button style="display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; border: 0; border-bottom: 1px solid #e9ecef; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 10px; align-self: stretch; border-radius: 3px; background: #3a3a40"></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-weight: 600; font-size: 15px">Prusament Galaxy · Galaxy Black</span>
+<span aria-hidden="true" style="display: flex; gap: 4px"><span style="flex: 1; height: 8px; border-radius: 4px; background: #e9ecef; overflow: hidden"><span style="display: block; width: 65%; height: 8px; background: #0d6efd"></span></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #0d6efd"></span></span>
+<span style="font-size: 13px; color: #495057">650 g angebrochen · 1000 g ungeöffnet</span>
+</span>
+<span style="flex: none; min-width: 34px; padding: 2px 8px; border-radius: 12px; background: #e9ecef; color: #212529; font-weight: 600; text-align: center">×2</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; border: 0; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 10px; align-self: stretch; border-radius: 3px; background: #f2b6c6"></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-weight: 600; font-size: 15px">Polymaker PolyTerra · Sakura Pink</span>
+<span aria-hidden="true" style="display: block; height: 8px; border-radius: 4px; background: #e9ecef; overflow: hidden"><span style="display: block; width: 80%; height: 8px; background: #0d6efd"></span></span>
+<span style="font-size: 13px; color: #3d0a91">800 g · verliehen an Ben</span>
+</span>
+</button>
+</div>
+
+<div style="display: flex; justify-content: space-between; padding: 14px 12px 6px; font-size: 13px; font-weight: 600; color: #495057"><span>PETG</span><span>1 Filament · 400 g</span></div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border-top: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6">
+<button style="display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; border: 0; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 10px; align-self: stretch; border-radius: 3px; background: #111111"></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-weight: 600; font-size: 15px">eSUN Solid · Schwarz</span>
+<span aria-hidden="true" style="display: block; height: 8px; border-radius: 4px; background: #e9ecef; overflow: hidden"><span style="display: block; width: 40%; height: 8px; background: #0d6efd"></span></span>
+<span style="font-size: 13px; color: #495057">400 g von 1000 g · 1 offene Anfrage</span>
+</span>
+</button>
+</div>
+
+<div style="display: flex; justify-content: space-between; padding: 14px 12px 6px; font-size: 13px; font-weight: 600; color: #495057"><span>TPU</span><span>1 Filament · 100 g</span></div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border-top: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6">
+<button style="display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; border: 0; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 10px; align-self: stretch; border-radius: 3px; background: #c8102e"></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-weight: 600; font-size: 15px">Extrudr Flex Medium · Signalrot</span>
+<span aria-hidden="true" style="display: block; height: 8px; border-radius: 4px; background: #e9ecef; overflow: hidden"><span style="display: block; width: 13%; height: 8px; background: #b02a37"></span></span>
+<span style="font-size: 13px; color: #842029">100 g von 750 g · fast leer</span>
+</span>
+</button>
+</div>
+
+<div style="display: flex; justify-content: space-between; padding: 14px 12px 6px; font-size: 13px; font-weight: 600; color: #495057"><span>PA12</span><span>1 Filament · 450 g</span></div>
+<div style="display: flex; flex-direction: column; background: #ffffff; border-top: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6">
+<button style="display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; border: 0; background: #ffffff; text-align: left">
+<span aria-hidden="true" style="flex: none; width: 10px; align-self: stretch; border-radius: 3px; background: #2b2b2b"></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-weight: 600; font-size: 15px">Fiberlogy CF15 · Carbon</span>
+<span aria-hidden="true" style="display: block; height: 8px; border-radius: 4px; background: #e9ecef; overflow: hidden"><span style="display: block; width: 90%; height: 8px; background: #0d6efd"></span></span>
+<span style="font-size: 13px; color: #495057">450 g von 500 g · verborgen</span>
+</span>
+</button>
+</div>
+
+</main>
+<nav aria-label="Hauptnavigation" style="display: flex; background: #ffffff; border-top: 1px solid #dee2e6">
+<button style="flex: 1; min-height: 56px; border: 0; border-top: 3px solid #0d6efd; background: #ffffff; color: #0a58ca; font-size: 14px; font-weight: 600">Bestand</button>
+<button style="flex: 1; min-height: 56px; border: 0; border-top: 3px solid #ffffff; background: #ffffff; color: #495057; font-size: 14px">Kreis</button>
+<button style="flex: 1; min-height: 56px; border: 0; border-top: 3px solid #ffffff; background: #ffffff; color: #495057; font-size: 14px">Anfragen</button>
+<button style="flex: 1; min-height: 56px; border: 0; border-top: 3px solid #ffffff; background: #ffffff; color: #495057; font-size: 14px">Mehr</button>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
