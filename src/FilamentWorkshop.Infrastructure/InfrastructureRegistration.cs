@@ -1,4 +1,9 @@
+using FilamentWorkshop.Core;
+using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Infrastructure.Accounts;
 using FilamentWorkshop.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,8 +15,12 @@ public static class InfrastructureRegistration
 {
     public const string DatabaseFileName = "filament.db";
 
+    /// <summary>A device stays signed in this long without being used; every use starts the time anew.</summary>
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(90);
+
     /// <param name="dataDirectory">Absolute path of the directory that holds the SQLite file.</param>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string dataDirectory)
+    /// <param name="signInPath">The page a request without a session is sent to.</param>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string dataDirectory, string signInPath)
     {
         var connectionString = new SqliteConnectionStringBuilder
         {
@@ -20,6 +29,39 @@ public static class InfrastructureRegistration
 
         services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
+
+        // The keys that protect the session cookies live with the data, so sessions survive a new container.
+        services.AddDataProtection()
+            .SetApplicationName("FilamentWorkshop")
+            .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
+
+        services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.LoginPath = signInPath;
+            options.AccessDeniedPath = signInPath;
+            options.ExpireTimeSpan = SessionLifetime;
+            options.SlidingExpiration = true;
+        });
+        services
+            .AddIdentityCore<AppUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.User.AllowedUserNameCharacters = string.Empty; // any character; the name is no login
+                options.Password.RequiredLength = AccountRules.MinimumPasswordLength;
+                options.Password.RequiredUniqueChars = 1;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+            })
+            .AddUserManager<ClockedUserManager>()
+            .AddSignInManager()
+            .AddEntityFrameworkStores<AppDbContext>();
+
+        services.AddScoped<IAccounts, IdentityAccounts>();
+        services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
     }

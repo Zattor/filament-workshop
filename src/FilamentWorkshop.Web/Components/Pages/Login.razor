@@ -1,0 +1,73 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@inject AccountService Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>Anmelden</PageTitle>
+
+<h1>Anmelden</h1>
+
+<EditForm Model="Input" FormName="sign-in" OnValidSubmit="SignInAsync" method="post">
+    <DataAnnotationsValidator />
+
+    @switch (failure)
+    {
+        case SignInResult.WrongCredentials:
+            <p class="alert alert-danger" role="alert">E-Mail-Adresse oder Passwort stimmen nicht.</p>
+            break;
+        case SignInResult.LockedOut:
+            <p class="alert alert-danger" role="alert">Zu viele Fehlversuche. Versuch es in ein paar Minuten noch einmal.</p>
+            break;
+    }
+
+    <div class="mb-3">
+        <label for="email" class="form-label">E-Mail-Adresse</label>
+        <InputText id="email" type="email" class="form-control" autocomplete="username" @bind-Value="Input.Email" />
+        <ValidationMessage For="() => Input.Email" />
+    </div>
+    <div class="mb-3">
+        <label for="password" class="form-label">Passwort</label>
+        @* A plain input: a password is never written back into the page. *@
+        <input id="password" type="password" name="Input.Password" class="form-control" autocomplete="current-password" />
+        <ValidationMessage For="() => Input.Password" />
+    </div>
+    <button type="submit" class="btn btn-primary">Anmelden</button>
+</EditForm>
+
+@code {
+    private SignInResult? failure;
+
+    /// <summary>Where the visitor wanted to go when they were sent here.</summary>
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm]
+    private SignInInput Input { get; set; } = default!;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SignInAsync()
+    {
+        var result = await Accounts.SignInAsync(Input.Email, Input.Password);
+        if (result == SignInResult.SignedIn)
+        {
+            Navigation.NavigateTo(IsOnThisInstance(ReturnUrl) ? ReturnUrl : "/");
+            return;
+        }
+
+        failure = result;
+    }
+
+    // Only paths of this instance; anything else would let a prepared link send a friend elsewhere.
+    private static bool IsOnThisInstance([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? url) =>
+        url is ['/', ..] && url is not ['/', '/' or '\\', ..];
+
+    private sealed class SignInInput
+    {
+        [Required(ErrorMessage = "Gib deine E-Mail-Adresse ein.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Gib dein Passwort ein.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

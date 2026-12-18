@@ -10,7 +10,7 @@ public class HomePageTests
     {
         await using var instance = TestInstance.Start();
 
-        var page = await instance.NewBrowser().GetAsync("/");
+        var page = await (await instance.SignInOperatorAsync()).GetAsync("/");
 
         Assert.Equal(HttpStatusCode.OK, page.Status);
         Assert.Equal("de", page.Document.DocumentElement.GetAttribute("lang"));

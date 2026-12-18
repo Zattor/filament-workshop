@@ -9,11 +9,18 @@ namespace FilamentWorkshop.Tests.Support;
 /// Talks to the instance the way a browser does: requests pages, reads them as HTML
 /// and submits the forms found on them.
 /// </summary>
-public sealed class Browser(HttpClient client)
+public sealed class Browser(Func<HttpClient> connect)
 {
     private static readonly HtmlParser Parser = new();
 
-    public async Task<Page> GetAsync(string path) => await ReadAsync(await client.GetAsync(path));
+    public Browser(HttpClient client)
+        : this(() => client)
+    {
+    }
+
+    private HttpClient Client => connect();
+
+    public async Task<Page> GetAsync(string path) => await ReadAsync(await Client.GetAsync(path));
 
     /// <summary>
     /// Submits the form matching <paramref name="formSelector"/> on <paramref name="page"/>.
@@ -54,12 +61,30 @@ public sealed class Browser(HttpClient client)
         var target = form.GetAttribute("action") is { } action ? new Uri(baseUrl, action) : page.Url;
         if (string.Equals(form.GetAttribute("method"), "post", StringComparison.OrdinalIgnoreCase))
         {
-            return await ReadAsync(await client.PostAsync(target, new FormUrlEncodedContent(values)));
+            return await ReadAsync(await Client.PostAsync(target, new FormUrlEncodedContent(values)));
         }
 
         var query = await new FormUrlEncodedContent(values).ReadAsStringAsync();
-        return await ReadAsync(await client.GetAsync(new UriBuilder(target) { Query = query }.Uri));
+        return await ReadAsync(await Client.GetAsync(new UriBuilder(target) { Query = query }.Uri));
     }
+
+    /// <summary>Opens the invitation and fills in its form; the browser is signed in afterwards.</summary>
+    public async Task<Page> RedeemInvitationAsync(string invitationPath, TestUser user)
+    {
+        var page = await GetAsync(invitationPath);
+        return await SubmitFormAsync(page, "form",
+            ("Input.Email", user.Email), ("Input.UserName", user.UserName), ("Input.Password", user.Password));
+    }
+
+    public Task<Page> SignInAsync(TestUser user) => SignInAsync(user.Email, user.Password);
+
+    public async Task<Page> SignInAsync(string email, string password, string loginPath = "/login")
+    {
+        var page = await GetAsync(loginPath);
+        return await SubmitFormAsync(page, "form", ("Input.Email", email), ("Input.Password", password));
+    }
+
+    public async Task<Page> SignOutAsync() => await SubmitFormAsync(await GetAsync("/"), "form[data-sign-out]");
 
     private static bool IsSent(IElement control) => control switch
     {

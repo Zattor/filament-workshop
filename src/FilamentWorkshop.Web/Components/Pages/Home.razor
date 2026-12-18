@@ -1,5 +1,8 @@
 @page "/"
+@using System.Security.Claims
 @inject InstanceClock Clock
+@inject AccountService Accounts
+@inject NavigationManager Navigation
 
 <PageTitle>Filamentverwaltung</PageTitle>
 
@@ -9,8 +12,38 @@
 
 <p>Heute ist <time datetime="@today.ToString("O")">@today.ToString("D")</time>.</p>
 
+<p data-account>
+    @if (isOperator)
+    {
+        <text>Du bist als <strong>@HttpContext.User.Identity!.Name</strong> angemeldet und Betreiber dieser Instanz.</text>
+    }
+    else
+    {
+        <text>Du bist als <strong>@HttpContext.User.Identity!.Name</strong> angemeldet.</text>
+    }
+</p>
+
+<form method="post" @formname="sign-out" @onsubmit="SignOutAsync" data-sign-out>
+    <AntiforgeryToken />
+    <button type="submit" class="btn btn-outline-secondary">Abmelden</button>
+</form>
+
 @code {
     private DateOnly today;
+    private bool isOperator;
 
-    protected override void OnInitialized() => today = Clock.Today;
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        today = Clock.Today;
+        isOperator = await Accounts.IsOperatorAsync(Guid.Parse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Accounts.SignOutAsync();
+        Navigation.NavigateTo("/login");
+    }
 }

@@ -1,0 +1,136 @@
+@page "/invitation/{Token}"
+@attribute [AllowAnonymous]
+@inject AccountService Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>Einladung einlösen</PageTitle>
+
+<h1>Einladung einlösen</h1>
+
+@if (state != InvitationState.Valid && !awaitingSubmit)
+{
+    <p class="alert alert-warning" role="alert" data-invitation-problem>
+        @switch (state)
+        {
+            case InvitationState.Expired:
+                <text>Diese Einladung ist abgelaufen. Bitte den Betreiber um eine neue.</text>
+                break;
+            case InvitationState.Redeemed:
+                <text>Diese Einladung wurde schon eingelöst. Bitte den Betreiber um eine neue.</text>
+                break;
+            default:
+                <text>Diese Einladung gibt es nicht oder nicht mehr. Bitte den Betreiber um eine neue.</text>
+                break;
+        }
+    </p>
+}
+else
+{
+    <p>Leg dein Konto an. Mit E-Mail-Adresse und Passwort meldest du dich später an; deine Freunde sehen nur deinen Nutzernamen.</p>
+
+    <EditForm Model="Input" FormName="redeem-invitation" OnValidSubmit="RedeemAsync" OnInvalidSubmit="() => awaitingSubmit = false" method="post">
+        <DataAnnotationsValidator />
+
+        @if (problems.Count > 0)
+        {
+            <ul class="alert alert-danger list-unstyled" role="alert">
+                @foreach (var problem in problems)
+                {
+                    <li>
+                        @switch (problem)
+                        {
+                            case AccountProblem.EmailInvalid:
+                                <text>Das ist keine gültige E-Mail-Adresse.</text>
+                                break;
+                            case AccountProblem.EmailTaken:
+                                <text>Mit dieser E-Mail-Adresse gibt es schon ein Konto.</text>
+                                break;
+                            case AccountProblem.UserNameInvalid:
+                                <text>Diesen Nutzernamen kannst du nicht verwenden.</text>
+                                break;
+                            case AccountProblem.UserNameTaken:
+                                <text>Diesen Nutzernamen hat schon jemand.</text>
+                                break;
+                            case AccountProblem.PasswordTooShort:
+                                <text>Das Passwort braucht mindestens 10 Zeichen.</text>
+                                break;
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        <div class="mb-3">
+            <label for="email" class="form-label">E-Mail-Adresse</label>
+            <InputText id="email" type="email" class="form-control" autocomplete="email" @bind-Value="Input.Email" />
+            <ValidationMessage For="() => Input.Email" />
+        </div>
+        <div class="mb-3">
+            <label for="user-name" class="form-label">Nutzername</label>
+            <InputText id="user-name" class="form-control" autocomplete="nickname" @bind-Value="Input.UserName" />
+            <ValidationMessage For="() => Input.UserName" />
+        </div>
+        <div class="mb-3">
+            <label for="password" class="form-label">Passwort</label>
+            @* A plain input: a password is never written back into the page. *@
+            <input id="password" type="password" name="Input.Password" class="form-control" autocomplete="new-password" aria-describedby="password-hint" />
+            <div id="password-hint" class="form-text">Mindestens 10 Zeichen, sonst ist alles erlaubt.</div>
+            <ValidationMessage For="() => Input.Password" />
+        </div>
+        <button type="submit" class="btn btn-primary">Konto anlegen</button>
+    </EditForm>
+}
+
+@code {
+    private InvitationState state;
+
+    // A submitted form has to be on the page to be received, whatever has become of the invitation.
+    private bool awaitingSubmit;
+    private IReadOnlyList<AccountProblem> problems = [];
+
+    [Parameter]
+    public string Token { get; set; } = string.Empty;
+
+    [SupplyParameterFromForm]
+    private RedeemInput Input { get; set; } = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        awaitingSubmit = HttpMethods.IsPost(HttpContext.Request.Method);
+        state = await Accounts.CheckInvitationAsync(Token);
+    }
+
+    private async Task RedeemAsync()
+    {
+        awaitingSubmit = false;
+        var result = await Accounts.RedeemInvitationAsync(Token, new NewAccount(Input.Email, Input.UserName, Input.Password));
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        state = result.InvitationState;
+        problems = result.Problems;
+    }
+
+    private sealed class RedeemInput
+    {
+        [Required(ErrorMessage = "Gib deine E-Mail-Adresse ein.")]
+        [EmailAddress(ErrorMessage = "Das ist keine gültige E-Mail-Adresse.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Gib einen Nutzernamen ein.")]
+        [StringLength(AccountRules.MaximumUserNameLength, ErrorMessage = "Der Nutzername darf höchstens 30 Zeichen haben.")]
+        public string UserName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Gib ein Passwort ein.")]
+        [MinLength(AccountRules.MinimumPasswordLength, ErrorMessage = "Das Passwort braucht mindestens 10 Zeichen.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

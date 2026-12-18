@@ -1,9 +1,13 @@
+using System.Text.RegularExpressions;
+using FilamentWorkshop.Core.Accounts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace FilamentWorkshop.Tests.Support;
@@ -12,29 +16,21 @@ namespace FilamentWorkshop.Tests.Support;
 /// One running instance of the application per test, with its own data directory
 /// (and so its own SQLite file) and a clock the test controls.
 /// </summary>
-public sealed class TestInstance : IAsyncDisposable
+public sealed partial class TestInstance : IAsyncDisposable
 {
-    private readonly WebApplicationFactory<Program> _baseFactory = new();
-    private readonly WebApplicationFactory<Program> _factory;
+    public const string PublicUrl = "https://filament.example";
+
+    private readonly string? _timeZone;
+    private WebApplicationFactory<Program> _baseFactory = null!;
+    private WebApplicationFactory<Program> _factory = null!;
+    private bool _operatorExists;
 
     private TestInstance(string dataDirectory, FakeTimeProvider clock, string? timeZone)
     {
         DataDirectory = dataDirectory;
         Clock = clock;
-        _factory = _baseFactory.WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("DataDirectory", dataDirectory);
-            if (timeZone is not null)
-            {
-                builder.UseSetting("TimeZone", timeZone);
-            }
-
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(clock);
-            });
-        });
+        _timeZone = timeZone;
+        Boot();
     }
 
     public string DataDirectory { get; }
@@ -42,38 +38,139 @@ public sealed class TestInstance : IAsyncDisposable
     /// <summary>The instance's clock; advance it to let deadlines pass.</summary>
     public FakeTimeProvider Clock { get; }
 
+    /// <summary>What the instance has logged since it last started.</summary>
+    public RecordedLog Log { get; private set; } = null!;
+
     /// <param name="now">The instant the instance's clock starts at.</param>
     /// <param name="timeZone">The configured time zone; null leaves the default in place.</param>
     public static TestInstance Start(DateTimeOffset? now = null, string? timeZone = null)
     {
         var dataDirectory = Directory.CreateTempSubdirectory("filament-workshop-tests-").FullName;
         var clock = new FakeTimeProvider(now ?? new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
-        var instance = new TestInstance(dataDirectory, clock, timeZone);
-        _ = instance._factory.Server; // start now, so that startup failures surface here
-        return instance;
+        return new TestInstance(dataDirectory, clock, timeZone);
     }
 
-    /// <summary>A browser with its own cookies: one per user taking part in the test.</summary>
+    /// <summary>Stops the instance and starts it again on the same data, as restarting the container does.</summary>
+    public async Task RestartAsync()
+    {
+        await ShutDownAsync();
+        Boot();
+    }
+
+    /// <summary>A browser with its own cookies: one per user or device taking part in the test.</summary>
     /// <param name="acceptLanguage">The language the browser asks for; null sends no preference.</param>
     public Browser NewBrowser(string? acceptLanguage = null)
     {
-        var client = _factory.CreateClient();
-        if (acceptLanguage is not null)
+        var cookies = new CookieJar(Clock);
+        HttpClient? client = null;
+        WebApplicationFactory<Program>? connectedTo = null;
+
+        // A restart replaces the server; the browser keeps its cookies and connects to the new one.
+        return new Browser(() =>
         {
-            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(acceptLanguage);
+            if (connectedTo != _factory)
+            {
+                connectedTo = _factory;
+                client = _factory.CreateDefaultClient(new RedirectHandler(), cookies.NewHandler());
+                if (acceptLanguage is not null)
+                {
+                    client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(acceptLanguage);
+                }
+            }
+
+            return client!;
+        });
+    }
+
+    /// <summary>
+    /// The path of the invitation the instance wrote to its log when it started without any account.
+    /// </summary>
+    public string FirstInvitationPath()
+    {
+        var link = Log.Lines.Select(line => InvitationLink().Match(line)).FirstOrDefault(match => match.Success)?.Value
+            ?? throw new InvalidOperationException("The log holds no invitation link.");
+        return new Uri(link).AbsolutePath;
+    }
+
+    /// <summary>
+    /// A new browser signed in as the operator. The first call redeems the invitation from the log,
+    /// later calls sign the same account in on a further device.
+    /// </summary>
+    public async Task<Browser> SignInOperatorAsync(string? acceptLanguage = null)
+    {
+        var browser = NewBrowser(acceptLanguage);
+        if (_operatorExists)
+        {
+            await browser.SignInAsync(TestUser.Anna);
+        }
+        else
+        {
+            await browser.RedeemInvitationAsync(FirstInvitationPath(), TestUser.Anna);
+            _operatorExists = true;
         }
 
-        return new Browser(client);
+        return browser;
+    }
+
+    /// <summary>A new browser signed in as a friend who just joined with a fresh invitation.</summary>
+    public async Task<Browser> SignUpAsync(TestUser user)
+    {
+        var browser = NewBrowser();
+        await browser.RedeemInvitationAsync(await IssueInvitationAsync(), user);
+        return browser;
+    }
+
+    /// <summary>The path of a fresh invitation.</summary>
+    /// <remarks>
+    /// Reaches past the HTTP seam only until the operator can issue invitations in the interface;
+    /// from then on this helper clicks through the operator's page instead.
+    /// </remarks>
+    public async Task<string> IssueInvitationAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var token = await scope.ServiceProvider.GetRequiredService<AccountService>().IssueInvitationAsync();
+        return $"/invitation/{token}";
     }
 
     public async ValueTask DisposeAsync()
     {
-        await _factory.DisposeAsync();
-        await _baseFactory.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        await ShutDownAsync();
         if (Directory.Exists(DataDirectory))
         {
             Directory.Delete(DataDirectory, recursive: true);
         }
     }
+
+    private void Boot()
+    {
+        Log = new RecordedLog();
+        _baseFactory = new WebApplicationFactory<Program>();
+        _factory = _baseFactory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DataDirectory", DataDirectory);
+            builder.UseSetting("PublicUrl", PublicUrl);
+            if (_timeZone is not null)
+            {
+                builder.UseSetting("TimeZone", _timeZone);
+            }
+
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(Clock);
+                services.AddSingleton<ILoggerProvider>(Log);
+            });
+        });
+        _ = _factory.Server; // start now, so that startup failures surface here
+    }
+
+    private async Task ShutDownAsync()
+    {
+        await _factory.DisposeAsync();
+        await _baseFactory.DisposeAsync();
+        SqliteConnection.ClearAllPools();
+    }
+
+    [GeneratedRegex(@"https?://\S+/invitation/\S+")]
+    private static partial Regex InvitationLink();
 }
