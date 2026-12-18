@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -136,6 +137,48 @@ public sealed partial class TestInstance : IAsyncDisposable
         return new Uri(link).AbsolutePath;
     }
 
+    /// <summary>
+    /// Runs the application with the given arguments next to the running instance, on the same data,
+    /// as the operator does with a command in the container.
+    /// </summary>
+    public async Task<CommandResult> RunCommandAsync(params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = AppContext.BaseDirectory,
+            Environment =
+            {
+                ["DataDirectory"] = DataDirectory,
+                ["PublicUrl"] = PublicUrl,
+                ["DOTNET_ENVIRONMENT"] = "Production",
+                ["ASPNETCORE_ENVIRONMENT"] = "Production",
+            },
+        };
+        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "FilamentWorkshop.Web.dll"));
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(1));
+        }
+        catch (TimeoutException)
+        {
+            // A command that does not end, such as the server itself started by mistake.
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+
+        return new CommandResult(process.ExitCode, await output + await error);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await ShutDownAsync();
@@ -179,3 +222,6 @@ public sealed partial class TestInstance : IAsyncDisposable
     [GeneratedRegex(@"https?://\S+/invitation/\S+")]
     private static partial Regex InvitationLink();
 }
+
+/// <summary>What a command printed, standard output and errors together, and how it ended.</summary>
+public sealed record CommandResult(int ExitCode, string Output);

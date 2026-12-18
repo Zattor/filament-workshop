@@ -22,20 +22,20 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
 
     public async Task<OwnAccount> GetAsync(Guid accountId)
     {
-        var user = await FindAsync(accountId);
+        var user = await FindUserAsync(accountId);
         return new OwnAccount(user.UserName!, user.Email!, user.IsOperator);
     }
 
     public async Task<IReadOnlyList<AccountProblem>> ChangeUserNameAsync(Guid accountId, string userName)
     {
-        var user = await FindAsync(accountId);
+        var user = await FindUserAsync(accountId);
         user.UserName = userName;
         return await SaveAsync(user);
     }
 
     public async Task<IReadOnlyList<AccountProblem>> ChangeEmailAsync(Guid accountId, string currentPassword, string email)
     {
-        var user = await FindAsync(accountId);
+        var user = await FindUserAsync(accountId);
         if (await CheckCurrentPasswordAsync(user, currentPassword) is { } problem)
         {
             return [problem];
@@ -47,7 +47,7 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
 
     public async Task<IReadOnlyList<AccountProblem>> ChangePasswordAsync(Guid accountId, string currentPassword, string newPassword)
     {
-        var user = await FindAsync(accountId);
+        var user = await FindUserAsync(accountId);
         if (await CheckCurrentPasswordAsync(user, currentPassword) is { } problem)
         {
             return [problem];
@@ -63,9 +63,54 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
         return [.. result.Errors.Select(ToProblem).Distinct()];
     }
 
-    public async Task<IReadOnlyList<AccountListing>> ListAsync() => await users.Users
-        .Select(user => new AccountListing(user.Id, user.UserName!, user.Email!, user.IsOperator))
-        .ToListAsync();
+    public async Task<IReadOnlyList<AccountListing>> ListAsync() => await Listings(users.Users).ToListAsync();
+
+    public Task<AccountListing?> FindAsync(Guid accountId) =>
+        Listings(users.Users.Where(user => user.Id == accountId)).SingleOrDefaultAsync();
+
+    public Task<AccountListing?> FindByUserNameAsync(string userName)
+    {
+        var normalized = users.NormalizeName(userName);
+        return Listings(users.Users.Where(user => user.NormalizedUserName == normalized)).SingleOrDefaultAsync();
+    }
+
+    public Task<AccountListing?> FindOperatorAsync() =>
+        Listings(users.Users.Where(user => user.IsOperator)).SingleOrDefaultAsync();
+
+    public async Task<IReadOnlyList<AccountProblem>> ResetPasswordAsync(Guid accountId, string newPassword)
+    {
+        var user = await FindUserAsync(accountId);
+        foreach (var validator in users.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(users, user, newPassword);
+            if (!validation.Succeeded)
+            {
+                return [.. validation.Errors.Select(ToProblem).Distinct()];
+            }
+        }
+
+        user.PasswordHash = users.PasswordHasher.HashPassword(user, newPassword);
+        user.LockoutEnd = null;
+        user.AccessFailedCount = 0;
+
+        // A new security stamp, which no session issued before carries; this also saves the account.
+        var result = await users.UpdateSecurityStampAsync(user);
+        return [.. result.Errors.Select(ToProblem).Distinct()];
+    }
+
+    public async Task TransferOperatorAsync(Guid accountId)
+    {
+        // Two steps: at no moment may there be two operators, as the index on the column demands.
+        foreach (var current in await users.Users.Where(user => user.IsOperator).ToListAsync())
+        {
+            current.IsOperator = false;
+            await SaveOrThrowAsync(current);
+        }
+
+        var next = await FindUserAsync(accountId);
+        next.IsOperator = true;
+        await SaveOrThrowAsync(next);
+    }
 
     public async Task<SignInResult> SignInAsync(string email, string password)
     {
@@ -83,7 +128,19 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
 
     public Task SignOutAsync() => signIn.SignOutAsync();
 
-    private async Task<AppUser> FindAsync(Guid accountId) =>
+    private static IQueryable<AccountListing> Listings(IQueryable<AppUser> accounts) =>
+        accounts.Select(user => new AccountListing(user.Id, user.UserName!, user.Email!, user.IsOperator));
+
+    private async Task SaveOrThrowAsync(AppUser user)
+    {
+        var result = await users.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"Identity refused to save account {user.Id}: {string.Join(", ", result.Errors.Select(error => error.Code))}.");
+        }
+    }
+
+    private async Task<AppUser> FindUserAsync(Guid accountId) =>
         await users.FindByIdAsync(accountId.ToString())
         ?? throw new InvalidOperationException($"There is no account {accountId}.");
 

@@ -13,11 +13,23 @@ var german = CultureInfo.GetCultureInfo("de-DE");
 CultureInfo.DefaultThreadCurrentCulture = german;
 CultureInfo.DefaultThreadCurrentUICulture = german;
 
-var builder = WebApplication.CreateBuilder(args);
+// A command for the operator runs on the same data and services as the instance, then ends.
+var command = OperatorCommands.From(args);
+if (command is not null && !command.IsValid(Console.Out))
+{
+    return 1;
+}
+
+var builder = WebApplication.CreateBuilder(command is null ? args : []);
 
 // Logs go to stdout only.
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole();
+if (command is not null)
+{
+    // The command's own output is what the operator reads.
+    builder.Logging.SetMinimumLevel(LogLevel.Warning);
+}
 
 var dataDirectory = Path.GetFullPath(
     builder.Configuration["DataDirectory"] ?? "data",
@@ -66,6 +78,11 @@ var app = builder.Build();
 
 await app.Services.MigrateDatabaseAsync();
 
+if (command is not null)
+{
+    return await command.RunAsync(app.Services, Console.Out);
+}
+
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var started = TimeProvider.System.GetTimestamp();
@@ -111,5 +128,6 @@ app.MapGet("/", () => Results.Redirect("/inventory"));
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();
+return 0;
 
 public partial class Program;

@@ -1,6 +1,7 @@
 @page "/operator/accounts"
 @attribute [Authorize(Policy = OperatorOnly.Policy)]
 @inject AccountService AccountService
+@inject PublicAddress Address
 
 <PageTitle>Konten</PageTitle>
 
@@ -8,24 +9,62 @@
 
 <h1>Konten</h1>
 
-<ul class="list-group">
-    @foreach (var account in accounts)
-    {
-        <li class="list-group-item" data-account-row>
-            <div>
-                <strong data-user-name>@account.UserName</strong>
-                @if (account.IsOperator)
+@if (issued is not null)
+{
+    <div class="alert alert-success" role="status" data-reset-created>
+        <label for="reset-link" class="form-label">
+            Der Rücksetzlink für @issued.UserName ist erzeugt. Gib ihn weiter; er gilt @PasswordReset.Validity.TotalHours Stunden und nur einmal. Ein früherer Rücksetzlink für dieses Konto gilt nicht mehr.
+        </label>
+        <input id="reset-link" class="form-control" readonly value="@Address.PasswordResetLink(issued.Token)" data-reset-link />
+    </div>
+}
+else if (accountGone)
+{
+    <p class="alert alert-warning" role="alert" data-account-gone>Dieses Konto gibt es nicht mehr.</p>
+}
+
+@* One form around the list: it is on the page whatever has become of the accounts meanwhile. *@
+<form method="post" @formname="reset-password" @onsubmit="IssueResetAsync" data-accounts>
+    <AntiforgeryToken />
+    <ul class="list-group">
+        @foreach (var account in accounts)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-account-row>
+                <div>
+                    <div>
+                        <strong data-user-name>@account.UserName</strong>
+                        @if (account.IsOperator)
+                        {
+                            <span class="badge text-bg-secondary" data-operator>Betreiber</span>
+                        }
+                    </div>
+                    <div class="text-secondary" data-email>@account.Email</div>
+                </div>
+                @* The operator's own link comes from a command in the container. *@
+                @if (!account.IsOperator)
                 {
-                    <span class="badge text-bg-secondary" data-operator>Betreiber</span>
+                    <button type="submit" name="ResetFor" value="@account.Id" class="btn btn-sm btn-outline-secondary">Rücksetzlink erzeugen</button>
                 }
-            </div>
-            <div class="text-secondary" data-email>@account.Email</div>
-        </li>
-    }
-</ul>
+            </li>
+        }
+    </ul>
+</form>
 
 @code {
     private IReadOnlyList<AccountListing> accounts = [];
+    private IssuedPasswordReset? issued;
+    private bool accountGone;
+
+    /// <summary>The account whose "Rücksetzlink erzeugen" was pressed.</summary>
+    [SupplyParameterFromForm(FormName = "reset-password")]
+    private Guid? ResetFor { get; set; }
 
     protected override async Task OnInitializedAsync() => accounts = await AccountService.ListAccountsAsync();
+
+    private async Task IssueResetAsync()
+    {
+        issued = ResetFor is { } id ? await AccountService.IssuePasswordResetAsync(id) : null;
+        accountGone = issued is null;
+        accounts = await AccountService.ListAccountsAsync();
+    }
 }
