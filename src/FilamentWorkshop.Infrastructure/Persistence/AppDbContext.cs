@@ -1,5 +1,6 @@
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
+using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Core.Requests;
 using FilamentWorkshop.Infrastructure.Accounts;
@@ -17,7 +18,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 {
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
+    public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+
     public DbSet<Filament> Filaments => Set<Filament>();
+
+    public DbSet<SharingExclusion> SharingExclusions => Set<SharingExclusion>();
 
     public DbSet<Request> Requests => Set<Request>();
 
@@ -37,12 +42,30 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
 
         builder.Entity<Invitation>().HasIndex(invitation => invitation.TokenHash).IsUnique();
 
+        // A reset link leaves with the account it is for.
+        builder.Entity<PasswordReset>(reset =>
+        {
+            reset.HasIndex(entry => entry.TokenHash).IsUnique();
+            reset.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(entry => entry.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         // A filament leaves with the account it belongs to.
         builder.Entity<Filament>()
             .HasOne<AppUser>()
             .WithMany()
             .HasForeignKey(filament => filament.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // A user's sharing leaves with their account, and so does every trace of a friend taken out of it.
+        builder.Entity<SharingExclusion>(exclusion =>
+        {
+            exclusion.HasKey(entry => new { entry.OwnerId, entry.FriendId });
+            exclusion.HasOne<AppUser>().WithMany().HasForeignKey(entry => entry.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            exclusion.HasOne<AppUser>().WithMany().HasForeignKey(entry => entry.FriendId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         builder.Entity<Request>(request =>
         {

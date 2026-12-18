@@ -7,6 +7,7 @@ namespace FilamentWorkshop.Core.Requests;
 public sealed class RequestService(
     IRequestRepository requests,
     IFilamentRepository filaments,
+    ISharingRepository sharings,
     IAccounts accounts,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
@@ -26,7 +27,8 @@ public sealed class RequestService(
 
         return await unitOfWork.InTransactionAsync(async () =>
         {
-            if (await filaments.FindAsync(ownerId, filamentId) is not { } filament || !filament.IsVisibleTo(requesterId))
+            if (await filaments.FindAsync(ownerId, filamentId) is not { } filament
+                || !filament.IsVisibleTo(requesterId, await sharings.GetAsync(ownerId)))
             {
                 return new MakeRequestResult(MakeRequestOutcome.NotFound);
             }

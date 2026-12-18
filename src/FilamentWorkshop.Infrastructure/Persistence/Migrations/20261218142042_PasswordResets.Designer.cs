@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261218142205_Requests")]
-    partial class Requests
+    [Migration("20261218142042_PasswordResets")]
+    partial class PasswordResets
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -42,6 +42,35 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Invitations");
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Accounts.PasswordReset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("PasswordResets");
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
@@ -130,67 +159,6 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("Filaments");
-                });
-
-            modelBuilder.Entity("FilamentWorkshop.Core.Requests.Request", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTimeOffset>("ChangedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ColorName")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ColorValue")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("FilamentId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("Grams")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Manufacturer")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Material")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Message")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("OwnerId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Reply")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("RequesterId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("FilamentId");
-
-                    b.HasIndex("OwnerId");
-
-                    b.HasIndex("RequesterId", "FilamentId");
-
-                    b.ToTable("Requests");
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Infrastructure.Accounts.AppUser", b =>
@@ -342,6 +310,15 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Accounts.PasswordReset", b =>
+                {
+                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
                 {
                     b.OwnsMany("FilamentWorkshop.Core.Catalog.CatalogSize", "Sizes", b1 =>
@@ -378,26 +355,6 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("FilamentWorkshop.Core.Requests.Request", b =>
-                {
-                    b.HasOne("FilamentWorkshop.Core.Inventory.Filament", null)
-                        .WithMany()
-                        .HasForeignKey("FilamentId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("FilamentWorkshop.Infrastructure.Accounts.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("RequesterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

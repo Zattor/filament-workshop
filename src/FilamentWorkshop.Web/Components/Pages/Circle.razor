@@ -5,7 +5,29 @@
 
 <h1>Kreis</h1>
 
-@if (friends.Count == 0)
+<form method="get" action="circle" role="search" class="mb-3" data-search>
+    <label for="circle-search" class="visually-hidden">Im Kreis suchen</label>
+    <input id="circle-search" type="search" name="q" value="@Q" class="form-control" placeholder="Wer hat …? Hersteller, Material, Farbname" />
+</form>
+
+@if (hits is not null)
+{
+    @if (hits.Count == 0)
+    {
+        <p data-no-hits>Kein Treffer.</p>
+    }
+    else
+    {
+        <div class="list-group" aria-label="Treffer">
+            @foreach (var hit in hits)
+            {
+                @* A tap opens the sheet to request the filament, over its owner's inventory. *@
+                <FriendFilamentRow Filament="hit.Filament" Owner="hit.Owner" Href="@($"circle/{hit.Owner.Id}/{hit.Filament.Id}")" data-hit="" />
+            }
+        </div>
+    }
+}
+else if (friends.Count == 0)
 {
     <p data-empty>Außer dir ist noch niemand im Kreis.</p>
 }
@@ -23,9 +45,26 @@ else
 @code {
     private IReadOnlyList<Friend> friends = [];
 
+    /// <summary>The hits of the search; null while nothing is searched for, and then the friends are listed.</summary>
+    private IReadOnlyList<CircleHit>? hits;
+
+    /// <summary>The text searched for.</summary>
+    [SupplyParameterFromQuery]
+    public string? Q { get; set; }
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
-    protected override async Task OnInitializedAsync() =>
-        friends = await TheCircle.ListFriendsAsync(HttpContext.User.AccountId());
+    protected override async Task OnInitializedAsync()
+    {
+        var viewerId = HttpContext.User.AccountId();
+        if (string.IsNullOrWhiteSpace(Q))
+        {
+            friends = await TheCircle.ListFriendsAsync(viewerId);
+        }
+        else
+        {
+            hits = await TheCircle.SearchAsync(viewerId, Q);
+        }
+    }
 }

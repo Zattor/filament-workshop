@@ -38,38 +38,7 @@ else
         @foreach (var filament in inventory.Filaments)
         {
             @* A tap opens the sheet to request this filament; the list stays beneath it. *@
-            <a href="@($"circle/{inventory.Owner.Id}/{filament.Id}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3" data-filament>
-                <span class="color-dot" style="background-color: @filament.ColorValue" data-color-value></span>
-                <div class="flex-grow-1">
-                    <div>
-                        <strong data-manufacturer>@filament.Manufacturer</strong>
-                        <span class="ms-1" data-material>@filament.Material</span>
-                        @if (filament.ProductName is not null)
-                        {
-                            <span class="ms-1" data-product-name>@filament.ProductName</span>
-                        }
-                    </div>
-                    <div class="text-secondary">
-                        <span data-color-name>@filament.ColorName</span>
-                        @if (filament.DiameterMillimeters is { } diameter)
-                        {
-                            <span class="ms-1" data-diameter>@($"{diameter:0.00} mm")</span>
-                        }
-                        @if (filament.IsUnopened)
-                        {
-                            <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
-                        }
-                    </div>
-                    @if (filament.Note is not null)
-                    {
-                        <div class="small" data-note>@filament.Note</div>
-                    }
-                    <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@filament.RemainingPercent" aria-valuemin="0" aria-valuemax="100">
-                        <div class="progress-bar" style="width: @filament.RemainingPercent%"></div>
-                    </div>
-                </div>
-                <div class="text-end text-nowrap" data-amount>@($"{filament.RemainingGrams:N0} g von {filament.NominalWeightGrams:N0} g")</div>
-            </a>
+            <FriendFilamentRow Filament="filament" Href="@($"circle/{inventory.Owner.Id}/{filament.Id}")" data-filament="" />
         }
     </div>
 }

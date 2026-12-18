@@ -1,0 +1,73 @@
+@page "/sharing"
+@inject CircleService TheCircle
+
+<PageTitle>Freigabe</PageTitle>
+
+<a href="more" data-back>Zurück</a>
+
+<h1>Freigabe</h1>
+
+<p data-no-notice>Wer herausgenommen ist, bekommt keinen Hinweis darauf und sieht deinen Bestand so, als hättest du nichts freigegeben.</p>
+
+@if (friends.Count == 0)
+{
+    <p class="text-secondary" data-empty>Außer dir ist noch niemand im Kreis.</p>
+}
+else
+{
+    @* One form around the list. Each switch says what it does, "herausnehmen" or "aufnehmen",
+       so that pressing it on a page that is out of date still does what the page showed. *@
+    <form method="post" @formname="sharing" @onsubmit="SwitchAsync" data-sharing>
+        <AntiforgeryToken />
+        <ul class="list-group">
+            @foreach (var shared in friends)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center" data-sharing-friend>
+                    <span data-user-name>@shared.Friend.UserName</span>
+                    <span class="d-flex align-items-center gap-2">
+                        @if (!shared.IsIncluded)
+                        {
+                            <span class="text-secondary small" data-taken-out>herausgenommen</span>
+                        }
+                        <button type="submit" role="switch" class="sharing-switch"
+                                aria-checked="@(shared.IsIncluded ? "true" : "false")" aria-label="@shared.Friend.UserName"
+                                name="@(shared.IsIncluded ? nameof(Exclude) : nameof(Include))" value="@shared.Friend.Id"></button>
+                    </span>
+                </li>
+            }
+        </ul>
+    </form>
+}
+
+@code {
+    private IReadOnlyList<SharedFriend> friends = [];
+
+    /// <summary>The friend whose switch was turned off.</summary>
+    [SupplyParameterFromForm(FormName = "sharing")]
+    private Guid? Exclude { get; set; }
+
+    /// <summary>The friend whose switch was turned on.</summary>
+    [SupplyParameterFromForm(FormName = "sharing")]
+    private Guid? Include { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync() =>
+        friends = await TheCircle.GetSharingAsync(HttpContext.User.AccountId());
+
+    private async Task SwitchAsync()
+    {
+        var ownerId = HttpContext.User.AccountId();
+        if (Exclude is { } excluded)
+        {
+            await TheCircle.ExcludeAsync(ownerId, excluded);
+        }
+        else if (Include is { } included)
+        {
+            await TheCircle.IncludeAsync(ownerId, included);
+        }
+
+        friends = await TheCircle.GetSharingAsync(ownerId);
+    }
+}

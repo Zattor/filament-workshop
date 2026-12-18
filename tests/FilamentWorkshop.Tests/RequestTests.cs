@@ -130,6 +130,43 @@ public class RequestTests
     }
 
     [Fact]
+    public async Task A_friend_taken_out_of_the_sharing_cannot_request()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        await AddSomeFilamentAsync(ben);
+        var path = "/" + Rows(await OpenFriendAsync(anna, "ben")).Single().GetAttribute("href");
+        var sheet = await anna.GetAsync(path);
+
+        var sharing = await ben.GetAsync("/sharing");
+        var annaSwitch = sharing.Document.QuerySelectorAll("[data-sharing-friend]")
+            .Single(friend => friend.QuerySelector("[data-user-name]")?.TextContent.Trim() == "anna")
+            .QuerySelector("button[role=switch]")!;
+        await ben.SubmitFormAsync(sharing, "form[data-sharing]", (annaSwitch.GetAttribute("name")!, annaSwitch.GetAttribute("value")!));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await anna.GetAsync(path)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anna.SubmitFormAsync(sheet, "form[data-request]")).Status);
+        Assert.Empty(RequestRows(await ben.GetAsync("/requests"), "[data-to-you]"));
+    }
+
+    [Fact]
+    public async Task A_hit_of_the_search_in_the_circle_opens_the_request_sheet_too()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        await AddSomeFilamentAsync(ben, ("Input.Manufacturer", "Prusament"));
+
+        var found = await anna.SubmitFormAsync(await anna.GetAsync("/circle"), "form[data-search]", ("q", "prusa"));
+        var sheet = await anna.GetAsync("/" + found.Document.QuerySelector("[data-hit]")!.GetAttribute("href"));
+        var made = await anna.SubmitFormAsync(sheet, "form[data-request]");
+
+        Assert.Equal("offen", made.Text("[data-state]"));
+        Assert.Equal("anna", Text(Assert.Single(RequestRows(await ben.GetAsync("/requests"), "[data-to-you]")), "[data-other]"));
+    }
+
+    [Fact]
     public async Task A_used_up_filament_cannot_be_requested()
     {
         await using var instance = TestInstance.Start();

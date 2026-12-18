@@ -1,0 +1,63 @@
+@* One filament of a friend as a row of a list: every detail a friend may see. *@
+@if (Href is null)
+{
+    <li class="list-group-item d-flex align-items-center gap-3" @attributes="Attributes">@Details</li>
+}
+else
+{
+    @* A link to the sheet that requests the filament. *@
+    <a href="@Href" class="list-group-item list-group-item-action d-flex align-items-center gap-3" @attributes="Attributes">@Details</a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public FriendFilament Filament { get; set; } = default!;
+
+    /// <summary>The friend the filament lies with, named in the row where several friends' filaments are listed.</summary>
+    [Parameter]
+    public Friend? Owner { get; set; }
+
+    /// <summary>Where a tap on the row leads; null for a row that leads nowhere.</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private RenderFragment Details => @<text>
+    <span class="color-dot" style="background-color: @Filament.ColorValue" data-color-value></span>
+    <div class="flex-grow-1">
+        <div data-heading>
+            <strong data-manufacturer>@Filament.Manufacturer</strong>
+            <span class="ms-1" data-material>@Filament.Material</span>
+            @if (Filament.ProductName is not null)
+            {
+                <span class="ms-1" data-product-name>@Filament.ProductName</span>
+            }
+            @if (Owner is not null)
+            {
+                <span class="ms-1">· <span data-owner>bei @Owner.UserName</span></span>
+            }
+        </div>
+        <div class="text-secondary">
+            <span data-color-name>@Filament.ColorName</span>
+            @if (Filament.DiameterMillimeters is { } diameter)
+            {
+                <span class="ms-1" data-diameter>@($"{diameter:0.00} mm")</span>
+            }
+            @if (Filament.IsUnopened)
+            {
+                <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
+            }
+        </div>
+        @if (Filament.Note is not null)
+        {
+            <div class="small" data-note>@Filament.Note</div>
+        }
+        <div class="progress mt-1" role="progressbar" aria-label="Restmenge" aria-valuenow="@Filament.RemainingPercent" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" style="width: @Filament.RemainingPercent%"></div>
+        </div>
+    </div>
+    <div class="text-end text-nowrap" data-amount>@($"{Filament.RemainingGrams:N0} g von {Filament.NominalWeightGrams:N0} g")</div>
+</text>;
+}
