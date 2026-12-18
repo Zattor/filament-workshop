@@ -36,6 +36,14 @@ _Vermeiden_: neu, versiegelt
 Alle Filamente eines Nutzers. Jeder Nutzer hat genau einen Bestand, ohne Unterteilung in Lager oder Orte.
 _Vermeiden_: Lager, Inventar
 
+**Freigabe**:
+Die Festlegung eines Nutzers, welche seiner Freunde seinen Bestand sehen. Sie gilt für den ganzen Bestand, ist einseitig und braucht keine Zustimmung; ohne Zutun umfasst sie alle Freunde.
+_Vermeiden_: Teilen, Berechtigung, Sichtbarkeit
+
+**Verborgen**:
+Kennzeichen eines Filaments, das trotz Freigabe kein Freund sieht.
+_Vermeiden_: privat, versteckt, nicht freigegeben
+
 **Katalog**:
 Die Sammlung von Herstellerangaben, aus der beim Anlegen eines Filaments Vorschläge kommen. Ein Vorschlag wird in das Filament kopiert; das Filament bleibt danach unabhängig vom Katalog.
 _Vermeiden_: Filamentdatenbank, Stammdaten
