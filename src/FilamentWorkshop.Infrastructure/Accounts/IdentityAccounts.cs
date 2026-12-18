@@ -3,11 +3,16 @@ using FilamentWorkshop.Core.Circle;
 using FilamentWorkshop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SignInResult = FilamentWorkshop.Core.Accounts.SignInResult;
 
 namespace FilamentWorkshop.Infrastructure.Accounts;
 
-internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext database) : IAccounts
+internal sealed class IdentityAccounts(
+    UserManager<AppUser> users,
+    SignInManager<AppUser> signIn,
+    AppDbContext database,
+    ILogger<IdentityAccounts> logger) : IAccounts
 {
     public Task<bool> AnyExistAsync() => users.Users.AnyAsync();
 
@@ -114,6 +119,19 @@ internal sealed class IdentityAccounts(UserManager<AppUser> users, SignInManager
         var next = await FindUserAsync(accountId);
         next.IsOperator = true;
         await SaveOrThrowAsync(next);
+    }
+
+    public async Task DeleteAsync(Guid accountId)
+    {
+        // The database takes along what belongs to the account alone: its filaments, its sharing and its reset links.
+        var result = await users.DeleteAsync(await FindUserAsync(accountId));
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"Identity refused to delete account {accountId}: {string.Join(", ", result.Errors.Select(error => error.Code))}.");
+        }
+
+        // The internal id alone: the log keeps no e-mail address, and the user name would outlive the account in it.
+        logger.LogInformation("Deleted account {AccountId}.", accountId);
     }
 
     public async Task<IReadOnlyList<Friend>> ListFriendsAsync(Guid accountId) => await users.Users

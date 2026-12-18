@@ -1,8 +1,8 @@
 namespace FilamentWorkshop.Core.Requests;
 
 /// <summary>A request as one of its two sides sees it.</summary>
-/// <param name="OtherUserName">The user name of the other side.</param>
-public sealed record RequestView(Request Request, Party Side, string OtherUserName)
+/// <param name="OtherUserName">The user name of the other side; null once their account is deleted.</param>
+public sealed record RequestView(Request Request, Party Side, string? OtherUserName)
 {
     /// <summary>The owner's own remaining amount of the filament, while it lies in their inventory; null for the requester.</summary>
     public int? OwnRemainingGrams { get; init; }

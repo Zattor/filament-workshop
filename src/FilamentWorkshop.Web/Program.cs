@@ -41,6 +41,7 @@ var catalogSnapshot = Path.GetFullPath(
 
 builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot, InstanceConfiguration.Backups(builder.Configuration, dataDirectory));
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CircleService>();

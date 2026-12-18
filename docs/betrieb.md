@@ -156,7 +156,7 @@ Einen Befehl zum Wiederherstellen gibt es nicht; du ersetzt die Datenbank von Ha
 
    Stammt die Sicherung von einer älteren Version, stellt die Instanz die Datenbank beim Start selbst um.
 
-**Wichtig:** Die Sicherung kennt alle Konten, die es zu ihrem Zeitpunkt gab. Wer sein Konto seither gelöscht hat oder von dir gelöscht wurde, ist nach der Wiederherstellung wieder da. Lösche diese Konten danach erneut.
+**Wichtig:** Die Sicherung kennt alle Konten, die es zu ihrem Zeitpunkt gab. Wer sein Konto seither gelöscht hat oder von dir gelöscht wurde, ist nach der Wiederherstellung wieder da, samt Bestand. Lösche diese Konten danach erneut in der App unter „Mehr“ → „Konten“ mit „Konto löschen“.
 
 Auch alles andere steht wieder auf dem Stand der Sicherung, etwa Passwörter, die seither geändert wurden.
 
@@ -186,7 +186,7 @@ Die Befehle laufen im Container der laufenden Instanz, die du dafür nicht anhal
 | `docker compose exec app dotnet FilamentWorkshop.Web.dll transfer-operator <Nutzername>` | Macht den Nutzer mit diesem Nutzernamen zum Betreiber. Du bist danach ein gewöhnlicher Nutzer. |
 | `docker compose exec app dotnet FilamentWorkshop.Web.dll health-check` | Fragt die Instanz nach ihrem Zustand; dasselbe tut der Healthcheck des Containers. |
 
-Rücksetzlinks für andere Nutzer stellst du in der App unter „Mehr“ → „Konten“ aus. Die Instanz verschickt keine E-Mails; Einladungen und Rücksetzlinks gibst du selbst weiter, etwa per Messenger.
+Rücksetzlinks für andere Nutzer stellst du in der App unter „Mehr“ → „Konten“ aus; dort löschst du auch ihre Konten. Dein eigenes Konto kannst du als Betreiber nicht löschen; übertrage die Betreiberrolle vorher an einen anderen Nutzer. Die Instanz verschickt keine E-Mails; Einladungen und Rücksetzlinks gibst du selbst weiter, etwa per Messenger.
 
 ## Zustand
 

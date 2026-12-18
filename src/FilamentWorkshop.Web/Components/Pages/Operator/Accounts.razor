@@ -1,6 +1,7 @@
 @page "/operator/accounts"
 @attribute [Authorize(Policy = OperatorOnly.Policy)]
 @inject AccountService AccountService
+@inject AccountDeletionService Deletion
 @inject PublicAddress Address
 
 <PageTitle>Konten</PageTitle>
@@ -18,9 +19,36 @@
         <input id="reset-link" class="form-control" readonly value="@Address.PasswordResetLink(issued.Token)" data-reset-link />
     </div>
 }
+else if (deletedUserName is not null)
+{
+    <p class="alert alert-success" role="status" data-account-deleted>Das Konto von @deletedUserName ist gelöscht.</p>
+}
+else if (deletionRefused)
+{
+    <p class="alert alert-warning" role="alert" data-refused>Dein eigenes Konto kannst du als Betreiber nicht löschen.</p>
+}
 else if (accountGone)
 {
     <p class="alert alert-warning" role="alert" data-account-gone>Dieses Konto gibt es nicht mehr.</p>
+}
+
+@if (OffersDelete)
+{
+    <div class="alert alert-danger" data-delete-question>
+        @if (toDelete is not null)
+        {
+            <p class="fw-semibold" data-question>Konto von @toDelete.UserName löschen?</p>
+            <p>Bestand und Angaben verschwinden sofort und lassen sich nicht wiederherstellen. Laufende Anfragen von @toDelete.UserName und an @toDelete.UserName werden hinfällig.</p>
+        }
+        <div class="d-flex gap-2">
+            <form method="post" @formname="delete-account" @onsubmit="DeleteAsync" data-delete-account>
+                <AntiforgeryToken />
+                <input type="hidden" name="Delete" value="@toDelete?.Id" />
+                <button type="submit" class="btn btn-danger">Konto löschen</button>
+            </form>
+            <a href="operator/accounts" class="btn btn-outline-secondary" data-cancel>Abbrechen</a>
+        </div>
+    </div>
 }
 
 @* One form around the list: it is on the page whatever has become of the accounts meanwhile. *@
@@ -29,7 +57,7 @@ else if (accountGone)
     <ul class="list-group">
         @foreach (var account in accounts)
         {
-            <li class="list-group-item d-flex justify-content-between align-items-center" data-account-row>
+            <li class="list-group-item d-flex justify-content-between align-items-center" data-account-row data-account-id="@account.Id">
                 <div>
                     <div>
                         <strong data-user-name>@account.UserName</strong>
@@ -41,9 +69,13 @@ else if (accountGone)
                     <div class="text-secondary" data-email>@account.Email</div>
                 </div>
                 @* The operator's own link comes from a command in the container. *@
+                @* Nor can the operator delete their own account while they are operator. *@
                 @if (!account.IsOperator)
                 {
-                    <button type="submit" name="ResetFor" value="@account.Id" class="btn btn-sm btn-outline-secondary">Rücksetzlink erzeugen</button>
+                    <div class="d-flex gap-2">
+                        <button type="submit" name="ResetFor" value="@account.Id" class="btn btn-sm btn-outline-secondary">Rücksetzlink erzeugen</button>
+                        <a href="@($"operator/accounts?delete={account.Id}")" class="btn btn-sm btn-outline-danger" data-delete-account>Konto löschen</a>
+                    </div>
                 }
             </li>
         }
@@ -54,15 +86,65 @@ else if (accountGone)
     private IReadOnlyList<AccountListing> accounts = [];
     private IssuedPasswordReset? issued;
     private bool accountGone;
+    private string? deletedUserName;
+    private bool deletionRefused;
+    private bool receiving;
+
+    /// <summary>The account to ask about deleting, once "Konto löschen" was tapped; never the operator's own.</summary>
+    private AccountListing? toDelete;
+
+    /// <summary>The account whose "Konto löschen" was tapped.</summary>
+    [SupplyParameterFromQuery(Name = "delete")]
+    private Guid? AskDelete { get; set; }
+
+    /// <summary>The account the question was answered for.</summary>
+    [SupplyParameterFromForm(FormName = "delete-account", Name = "Delete")]
+    private Guid? AccountToDelete { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    /// <summary>
+    /// The question, once asked; while a form is being received the form is there to take it whatever the page offers,
+    /// so that one sent by hand reaches the rule and is refused by it.
+    /// </summary>
+    private bool OffersDelete => toDelete is not null || receiving;
 
     /// <summary>The account whose "Rücksetzlink erzeugen" was pressed.</summary>
     [SupplyParameterFromForm(FormName = "reset-password")]
     private Guid? ResetFor { get; set; }
 
-    protected override async Task OnInitializedAsync() => accounts = await AccountService.ListAccountsAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        receiving = HttpMethods.IsPost(HttpContext.Request.Method);
+        accounts = await AccountService.ListAccountsAsync();
+        toDelete = receiving ? null : accounts.FirstOrDefault(account => account.Id == AskDelete && !account.IsOperator);
+    }
+
+    private async Task DeleteAsync()
+    {
+        receiving = false;
+        var userName = accounts.FirstOrDefault(account => account.Id == AccountToDelete)?.UserName;
+        switch (AccountToDelete is { } id ? await Deletion.DeleteAsync(id) : AccountDeletion.NotFound)
+        {
+            case AccountDeletion.Deleted:
+                deletedUserName = userName;
+                break;
+            case AccountDeletion.IsOperator:
+                deletionRefused = true;
+                HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+                break;
+            default:
+                accountGone = true;
+                break;
+        }
+
+        accounts = await AccountService.ListAccountsAsync();
+    }
 
     private async Task IssueResetAsync()
     {
+        receiving = false;
         issued = ResetFor is { } id ? await AccountService.IssuePasswordResetAsync(id) : null;
         accountGone = issued is null;
         accounts = await AccountService.ListAccountsAsync();
