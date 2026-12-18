@@ -26,4 +26,16 @@ public enum TransitionOutcome
 
     /// <summary>The table of transitions does not allow it from this state, or not to this side.</summary>
     NotAllowed,
+
+    /// <summary>The filament is lent for another request: it has to be back before it can be handed over again.</summary>
+    FilamentLent,
+
+    /// <summary>The amount is no whole number of grams, or less than 0.</summary>
+    InvalidAmount,
 }
+
+/// <summary>The outcome of taking a lent filament back.</summary>
+/// <param name="UsedUpFilamentId">
+/// The filament, if it fell to 0 g on its return: whether to delete it is up to the owner, as when the remaining amount is changed.
+/// </param>
+public sealed record ReturnResult(TransitionOutcome Outcome, Guid? UsedUpFilamentId = null);

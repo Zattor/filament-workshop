@@ -10,8 +10,9 @@ public sealed class CircleService(
     IAccounts accounts,
     IFilamentRepository filaments,
     ISharingRepository sharings,
+    IRequestRepository requests,
     IUnitOfWork unitOfWork,
-    RequestService requests)
+    RequestService requestService)
 {
     private static readonly StringComparer ByUserName = StringComparer.Create(CultureInfo.GetCultureInfo("de-DE"), ignoreCase: true);
 
@@ -41,7 +42,7 @@ public sealed class CircleService(
 
         var sharing = await sharings.GetAsync(friendId);
         var all = await filaments.ListByOwnerAsync(friendId);
-        return new FriendInventory(owner, [.. all.Where(filament => filament.IsVisibleTo(viewerId, sharing)).Select(FriendFilament.Of)]);
+        return new FriendInventory(owner, await AsSeenByFriendAsync([.. all.Where(filament => filament.IsVisibleTo(viewerId, sharing))]));
     }
 
     /// <summary>Every friend of the owner, in the order of their user names, each with whether the owner's sharing includes them.</summary>
@@ -66,9 +67,9 @@ public sealed class CircleService(
         var lapsed = await unitOfWork.InTransactionAsync(async () =>
         {
             await sharings.ExcludeAsync(ownerId, friendId);
-            return await requests.LapseBetweenAsync(ownerId, friendId);
+            return await requestService.LapseBetweenAsync(ownerId, friendId);
         });
-        await requests.DeliverAsync(lapsed);
+        await requestService.DeliverAsync(lapsed);
     }
 
     /// <summary>
@@ -104,9 +105,12 @@ public sealed class CircleService(
         foreach (var friend in await accounts.ListFriendsAsync(viewerId))
         {
             var sharing = await sharings.GetAsync(friend.Id);
-            hits.AddRange((await filaments.ListByOwnerAsync(friend.Id))
-                .Where(filament => filament.IsVisibleTo(viewerId, sharing) && words.All(word => Matches(filament, word)))
-                .Select(filament => new CircleHit(friend, FriendFilament.Of(filament))));
+            Filament[] found =
+            [
+                .. (await filaments.ListByOwnerAsync(friend.Id))
+                    .Where(filament => filament.IsVisibleTo(viewerId, sharing) && words.All(word => Matches(filament, word))),
+            ];
+            hits.AddRange((await AsSeenByFriendAsync(found)).Select(filament => new CircleHit(friend, filament)));
         }
 
         return [.. hits
@@ -116,6 +120,15 @@ public sealed class CircleService(
             .ThenBy(hit => hit.Filament.ColorName, ByDetail)
             .ThenBy(hit => hit.Owner.UserName, ByUserName)
             .ThenByDescending(hit => hit.Filament.RemainingGrams)];
+    }
+
+    /// <summary>The filaments as a friend sees them, each with whether it is lent.</summary>
+    private async Task<IReadOnlyList<FriendFilament>> AsSeenByFriendAsync(IReadOnlyList<Filament> visible)
+    {
+        var lent = (await requests.ListHandedOverAsync([.. visible.Select(filament => filament.Id)]))
+            .Select(request => request.FilamentId)
+            .ToHashSet();
+        return [.. visible.Select(filament => FriendFilament.Of(filament, lent.Contains(filament.Id)))];
     }
 
     private static bool Matches(Filament filament, string word) =>

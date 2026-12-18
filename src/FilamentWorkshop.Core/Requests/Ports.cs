@@ -16,6 +16,9 @@ public interface IRequestRepository
     /// <summary>Every running request of the requester to the owner; changes to them are kept by <see cref="SaveChangesAsync"/>.</summary>
     Task<IReadOnlyList<Request>> ListRunningBetweenAsync(Guid ownerId, Guid requesterId);
 
+    /// <summary>The requests handed over for any of the given filaments: at most one per filament, which is lent for it.</summary>
+    Task<IReadOnlyList<Request>> ListHandedOverAsync(IReadOnlyCollection<Guid> filamentIds);
+
     /// <summary>Every request the user takes part in, on either side, the last changed first.</summary>
     Task<IReadOnlyList<Request>> ListInvolvingAsync(Guid userId);
 

@@ -9,6 +9,7 @@ public sealed record Friend(Guid Id, string UserName);
 /// A filament as a friend of its owner sees it: every detail but the catalogue id, and nothing
 /// of whether it could be hidden, since a hidden one is never shown.
 /// </summary>
+/// <param name="IsLent">Lent (verliehen) to somebody; to whom, a friend does not learn.</param>
 public sealed record FriendFilament(
     Guid Id,
     string Manufacturer,
@@ -21,9 +22,10 @@ public sealed record FriendFilament(
     int RemainingGrams,
     int RemainingPercent,
     bool IsUnopened,
-    string? Note)
+    string? Note,
+    bool IsLent)
 {
-    public static FriendFilament Of(Filament filament) => new(
+    public static FriendFilament Of(Filament filament, bool isLent) => new(
         filament.Id,
         filament.Manufacturer,
         filament.Material,
@@ -35,7 +37,8 @@ public sealed record FriendFilament(
         filament.RemainingGrams,
         filament.RemainingPercent,
         filament.IsUnopened,
-        filament.Note);
+        filament.Note,
+        isLent);
 }
 
 /// <summary>

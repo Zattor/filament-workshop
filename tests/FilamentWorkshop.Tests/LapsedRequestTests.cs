@@ -57,6 +57,53 @@ public class LapsedRequestTests
     }
 
     [Fact]
+    public async Task A_handed_over_request_lapses_too_when_its_filament_is_deleted_or_its_requester_taken_out()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        await AddSomeFilamentAsync(ben, ("Input.Manufacturer", "Prusament"));
+        await AddSomeFilamentAsync(ben, ("Input.Manufacturer", "eSun"));
+        foreach (var (filament, manufacturer) in new[] { (0, "eSun"), (1, "Prusament") })
+        {
+            await RequestAsync(anna, "ben", filament);
+            var accepted = await ben.SubmitFormAsync(await OpenIncomingAsync(ben, "anna", manufacturer), "form[data-answer]", ("Answer.Action", "accept"));
+            Assert.Equal("übergeben", (await ben.SubmitFormAsync(accepted, "form[data-hand-over]")).Text("[data-state]"));
+        }
+
+        var sheet = await ben.GetAsync("/" + Rows(await ben.GetAsync("/inventory")).First(row => row.TextContent.Contains("eSun", StringComparison.Ordinal)).GetAttribute("href"));
+        await ben.SubmitFormAsync(await ben.GetAsync("/" + sheet.Document.QuerySelector("[data-sheet] a[data-delete]")!.GetAttribute("href")), "form[data-delete]");
+        Assert.Equal("hinfällig", (await OpenIncomingAsync(ben, "anna", "eSun")).Text("[data-state]"));
+        Assert.Equal("übergeben", (await OpenIncomingAsync(ben, "anna", "Prusament")).Text("[data-state]"));
+
+        await SwitchAsync(ben, "anna");
+        var lapsed = await OpenIncomingAsync(ben, "anna", "Prusament");
+        Assert.Equal("hinfällig", lapsed.Text("[data-state]"));
+        Assert.Null(lapsed.Document.QuerySelector("form[data-return]"));
+        Assert.Equal("2", UnreadCount(await anna.GetAsync("/requests")));
+    }
+
+    [Fact]
+    public async Task A_returned_request_can_be_deleted_from_ones_own_list()
+    {
+        await using var instance = TestInstance.Start();
+        var anna = await instance.SignInOperatorAsync();
+        var ben = await instance.SignUpAsync(TestUser.Ben);
+        await AddSomeFilamentAsync(ben);
+        await RequestAsync(anna, "ben");
+        var accepted = await ben.SubmitFormAsync(await OpenIncomingAsync(ben), "form[data-answer]", ("Answer.Action", "accept"));
+        var handedOver = await ben.SubmitFormAsync(accepted, "form[data-hand-over]");
+        Assert.Null(handedOver.Document.QuerySelector("form[data-remove]"));
+
+        var returned = await ben.SubmitFormAsync(handedOver, "form[data-return]", ("Return.Grams", "0"));
+        Assert.Equal("zurückgegeben", returned.Text("[data-state]"));
+        var removed = await ben.SubmitFormAsync(returned, "form[data-remove]");
+
+        Assert.Empty(RequestRows(removed, "[data-to-you]"));
+        Assert.Equal("zurückgegeben", Text(Assert.Single(RequestRows(await anna.GetAsync("/requests"), "[data-from-you]")), "[data-state]"));
+    }
+
+    [Fact]
     public async Task A_request_stays_readable_once_its_filament_is_deleted_and_shows_no_reason_and_no_buttons()
     {
         await using var instance = TestInstance.Start();

@@ -125,6 +125,12 @@ public enum RequestState
     /// hinfällig: ended by the instance once the filament or one of the two was out of reach. It names no reason.
     /// </summary>
     Lapsed,
+
+    /// <summary>übergeben: the filament is lent (verliehen) to the requester until it is back.</summary>
+    HandedOver,
+
+    /// <summary>zurückgegeben: the lent filament is back with its owner.</summary>
+    Returned,
 }
 
 /// <summary>Who takes part in a request, and so who may move it on.</summary>
@@ -137,9 +143,9 @@ public enum Party
 public static class RequestStates
 {
     /// <summary>Still running: a requester has at most one such request per filament.</summary>
-    public static bool IsRunning(this RequestState state) => state is RequestState.Open or RequestState.Accepted;
+    public static bool IsRunning(this RequestState state) => state is RequestState.Open or RequestState.Accepted or RequestState.HandedOver;
 
     /// <summary>Closed (abgeschlossen): nothing leads out of it, and each side may delete it from its own list.</summary>
     public static bool IsClosed(this RequestState state) =>
-        state is RequestState.Declined or RequestState.Withdrawn or RequestState.Lapsed;
+        state is RequestState.Declined or RequestState.Withdrawn or RequestState.Returned or RequestState.Lapsed;
 }

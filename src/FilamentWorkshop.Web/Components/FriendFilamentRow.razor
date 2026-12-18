@@ -49,6 +49,10 @@ else
             {
                 <span class="badge text-bg-secondary ms-1" data-unopened>ungeöffnet</span>
             }
+            @if (Filament.IsLent)
+            {
+                <span class="badge text-bg-info ms-1" data-lent>verliehen</span>
+            }
         </div>
         @if (Filament.Note is not null)
         {
