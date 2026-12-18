@@ -5,20 +5,28 @@ Verwaltung von 3D-Druck-Filamenten für einen privaten Freundeskreis: eigener Be
 ## Sprache
 
 **Filament**:
-Eine Sorte Druckmaterial, bestimmt durch Hersteller, Material und Farbe.
-_Vermeiden_: Rolle, Artikel, Produkt
+Ein einzelnes physisches Stück Druckmaterial, das einem Nutzer gehört, mit eigenen Angaben zu Hersteller, Material und Farbe sowie eigener Restmenge. Drei Rollen derselben Sorte sind drei Filamente; ob das Material auf einem Träger sitzt oder ein Refill ist, spielt keine Rolle.
+_Vermeiden_: Spule, Rolle, Sorte, Artikel, Produkt
 
-**Spule**:
-Ein physisches Exemplar eines Filaments mit eigener Restmenge.
-_Vermeiden_: Rolle, Filament (für das einzelne Exemplar)
+**Nenngewicht**:
+Die Menge Material in Gramm, mit der ein Filament verkauft wurde.
+_Vermeiden_: Füllmenge, Spulengröße
 
 **Restmenge**:
-Die ungefähre, von Hand geschätzte Menge Material, die auf einer Spule verbleibt.
-_Vermeiden_: Füllstand, Verbrauch
+Die von Hand geschätzte Menge Material in Gramm, die von einem Filament noch übrig ist.
+_Vermeiden_: Füllstand, Restgewicht, Verbrauch
+
+**Ungeöffnet**:
+Kennzeichen eines Filaments, das noch originalverpackt ist. Es ist unabhängig von der Restmenge: Ein volles, aber geöffnetes Filament ist nicht ungeöffnet.
+_Vermeiden_: neu, versiegelt
 
 **Bestand**:
-Alle Spulen eines Nutzers.
+Alle Filamente eines Nutzers. Jeder Nutzer hat genau einen Bestand, ohne Unterteilung in Lager oder Orte.
 _Vermeiden_: Lager, Inventar
+
+**Katalog**:
+Die Sammlung von Herstellerangaben, aus der beim Anlegen eines Filaments Vorschläge kommen. Ein Vorschlag wird in das Filament kopiert; das Filament bleibt danach unabhängig vom Katalog.
+_Vermeiden_: Filamentdatenbank, Stammdaten
 
 **Nutzer**:
 Eine Person aus dem Kreis, die die Anwendung verwendet.
