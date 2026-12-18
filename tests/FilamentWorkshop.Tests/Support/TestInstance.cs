@@ -23,15 +23,17 @@ public sealed partial class TestInstance : IAsyncDisposable
     public static readonly string TestCatalogSnapshot = Path.Combine(AppContext.BaseDirectory, "Catalog", "test-snapshot.json");
 
     private readonly string? _timeZone;
+    private readonly IReadOnlyDictionary<string, string> _settings;
     private WebApplicationFactory<Program> _baseFactory = null!;
     private WebApplicationFactory<Program> _factory = null!;
     private bool _operatorExists;
 
-    private TestInstance(string dataDirectory, FakeTimeProvider clock, string? timeZone)
+    private TestInstance(string dataDirectory, FakeTimeProvider clock, string? timeZone, IReadOnlyDictionary<string, string> settings)
     {
         DataDirectory = dataDirectory;
         Clock = clock;
         _timeZone = timeZone;
+        _settings = settings;
         Boot();
     }
 
@@ -48,11 +50,36 @@ public sealed partial class TestInstance : IAsyncDisposable
 
     /// <param name="now">The instant the instance's clock starts at.</param>
     /// <param name="timeZone">The configured time zone; null leaves the default in place.</param>
-    public static TestInstance Start(DateTimeOffset? now = null, string? timeZone = null)
+    /// <param name="settings">Further configuration, as the operator would set it in the environment.</param>
+    /// <param name="prepareDataDirectory">Runs on the empty data directory before the first start, for example to leave an older database there.</param>
+    public static TestInstance Start(
+        DateTimeOffset? now = null,
+        string? timeZone = null,
+        IReadOnlyDictionary<string, string>? settings = null,
+        Action<string>? prepareDataDirectory = null)
     {
         var dataDirectory = Directory.CreateTempSubdirectory("filament-workshop-tests-").FullName;
+        prepareDataDirectory?.Invoke(dataDirectory);
         var clock = new FakeTimeProvider(now ?? new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
-        return new TestInstance(dataDirectory, clock, timeZone);
+        return new TestInstance(dataDirectory, clock, timeZone, settings ?? new Dictionary<string, string>());
+    }
+
+    /// <summary>
+    /// Runs the application's entry point with a command, as the operator does in the container,
+    /// against this instance's data and settings.
+    /// </summary>
+    /// <returns>The exit code.</returns>
+    public Task<int> RunCommandAsync(params string[] command) =>
+        RunCommandAsync(DataDirectory, [.. command, .. _settings.Select(setting => $"--{setting.Key}={setting.Value}")]);
+
+    /// <summary>Runs the application's entry point with a command against the given data directory.</summary>
+    /// <returns>The exit code.</returns>
+    public static async Task<int> RunCommandAsync(string dataDirectory, params string[] command)
+    {
+        string[] args = [.. command, $"--DataDirectory={dataDirectory}", $"--PublicUrl={PublicUrl}"];
+
+        // The entry point of top-level statements blocks until the asynchronous body is done.
+        return await Task.Run(() => (int)typeof(Program).Assembly.EntryPoint!.Invoke(null, [args])!);
     }
 
     /// <summary>Stops the instance and starts it again on the same data, as restarting the container does.</summary>
@@ -157,6 +184,11 @@ public sealed partial class TestInstance : IAsyncDisposable
             if (_timeZone is not null)
             {
                 builder.UseSetting("TimeZone", _timeZone);
+            }
+
+            foreach (var (key, value) in _settings)
+            {
+                builder.UseSetting(key, value);
             }
 
             builder.ConfigureTestServices(services =>
