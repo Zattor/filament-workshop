@@ -213,6 +213,12 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("RemovedByOwner")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RemovedByRequester")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Reply")
                         .HasColumnType("TEXT");
 

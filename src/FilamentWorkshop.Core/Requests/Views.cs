@@ -15,6 +15,9 @@ public sealed record RequestView(Request Request, Party Side, string OtherUserNa
     public bool CanDecline => RequestTransition.Decline.IsAllowed(Request.State, Side);
 
     public bool CanWithdraw => RequestTransition.Withdraw.IsAllowed(Request.State, Side);
+
+    /// <summary>Whether this side may delete the request from its own list.</summary>
+    public bool CanRemove => Request.State.IsClosed();
 }
 
 /// <summary>The requests of one user: those they are asked as owner, and those they made as requester.</summary>
