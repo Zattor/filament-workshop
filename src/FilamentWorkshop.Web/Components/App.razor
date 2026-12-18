@@ -11,6 +11,13 @@
     <link rel="stylesheet" href="@Assets["FilamentWorkshop.Web.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
+    @* Adding the instance to the home screen: the manifest for Android, the rest for the iPhone. *@
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Filament" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#212529" />
     <HeadOutlet />
 </head>
 
@@ -18,6 +25,7 @@
     <Routes />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["filament-form.js"]"></script>
+    <script src="@Assets["app.js"]"></script>
 </body>
 
 </html>

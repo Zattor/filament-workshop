@@ -1,0 +1,16 @@
+@page "/data-notice"
+@inject AccountService Accounts
+
+<PageTitle>Datenhinweis</PageTitle>
+
+<a href="more" data-back>Zurück</a>
+
+<h1>Datenhinweis</h1>
+
+<DataNoticeText OperatorUserName="@operatorUserName" />
+
+@code {
+    private string? operatorUserName;
+
+    protected override async Task OnInitializedAsync() => operatorUserName = await Accounts.FindOperatorUserNameAsync();
+}

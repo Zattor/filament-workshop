@@ -4,6 +4,7 @@ namespace FilamentWorkshop.Core.Inventory;
 /// <param name="NominalWeightGrams">Required; null if none was stated.</param>
 /// <param name="RemainingGrams">Null stands for the full nominal weight.</param>
 /// <param name="CatalogId">The catalogue variant the details were suggested from; null without a suggestion.</param>
+/// <param name="IsHidden">Hidden from all friends; a new filament is not.</param>
 public sealed record NewFilament(
     string Manufacturer,
     string Material,
@@ -15,4 +16,5 @@ public sealed record NewFilament(
     bool IsUnopened,
     int? RemainingGrams,
     string? Note,
-    string? CatalogId = null);
+    string? CatalogId = null,
+    bool IsHidden = false);
