@@ -31,34 +31,7 @@ else
     <EditForm Model="Input" FormName="redeem-invitation" OnValidSubmit="RedeemAsync" OnInvalidSubmit="() => awaitingSubmit = false" method="post">
         <DataAnnotationsValidator />
 
-        @if (problems.Count > 0)
-        {
-            <ul class="alert alert-danger list-unstyled" role="alert">
-                @foreach (var problem in problems)
-                {
-                    <li>
-                        @switch (problem)
-                        {
-                            case AccountProblem.EmailInvalid:
-                                <text>Das ist keine gültige E-Mail-Adresse.</text>
-                                break;
-                            case AccountProblem.EmailTaken:
-                                <text>Mit dieser E-Mail-Adresse gibt es schon ein Konto.</text>
-                                break;
-                            case AccountProblem.UserNameInvalid:
-                                <text>Diesen Nutzernamen kannst du nicht verwenden.</text>
-                                break;
-                            case AccountProblem.UserNameTaken:
-                                <text>Diesen Nutzernamen hat schon jemand.</text>
-                                break;
-                            case AccountProblem.PasswordTooShort:
-                                <text>Das Passwort braucht mindestens 10 Zeichen.</text>
-                                break;
-                        }
-                    </li>
-                }
-            </ul>
-        }
+        <AccountProblems Of="problems" />
 
         <div class="mb-3">
             <label for="email" class="form-label">E-Mail-Adresse</label>

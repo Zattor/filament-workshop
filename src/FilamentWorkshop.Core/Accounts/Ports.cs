@@ -28,6 +28,20 @@ public interface IAccounts
 
     Task<bool> IsOperatorAsync(Guid accountId);
 
+    Task<OwnAccount> GetAsync(Guid accountId);
+
+    /// <returns>The problems that kept the user name as it was; none if it is changed.</returns>
+    Task<IReadOnlyList<AccountProblem>> ChangeUserNameAsync(Guid accountId, string userName);
+
+    /// <returns>The problems that kept the e-mail address as it was; none if it is changed.</returns>
+    Task<IReadOnlyList<AccountProblem>> ChangeEmailAsync(Guid accountId, string currentPassword, string email);
+
+    /// <summary>
+    /// Changes the password and ends every session of the account but the one making the request.
+    /// </summary>
+    /// <returns>The problems that kept the password as it was; none if it is changed.</returns>
+    Task<IReadOnlyList<AccountProblem>> ChangePasswordAsync(Guid accountId, string currentPassword, string newPassword);
+
     Task<IReadOnlyList<AccountListing>> ListAsync();
 
     /// <summary>Signs the current device in; other devices of the account stay signed in.</summary>
