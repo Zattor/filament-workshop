@@ -252,16 +252,81 @@ public sealed class RequestService(
             // A filament deleted meanwhile leaves nothing to take back but the request.
             if (request.FilamentId is { } filamentId && await filaments.FindAsync(request.OwnerId, filamentId) is { } filament)
             {
-                var before = filament.RemainingGrams;
-                filament.SetRemaining(Math.Max(0, before - usedGrams));
-                filament.IsUnopened = false;
+                usedUp = filament.TakeOff(usedGrams) ? filament.Id : null;
                 await filaments.SaveChangesAsync();
-                usedUp = before > 0 && filament.RemainingGrams == 0 ? filament.Id : null;
             }
 
             return TransitionOutcome.Done;
         });
         return new(outcome, outcome == TransitionOutcome.Done ? usedUp : null);
+    }
+
+    /// <summary>
+    /// Gives away part of the filament of an accepted request: the owner's remaining amount falls by it, though
+    /// never below 0 g, and it is no longer unopened. Nothing enters the requester's inventory.
+    /// Refused while the filament is lent for another request.
+    /// </summary>
+    /// <param name="grams">At least 1.</param>
+    public async Task<GivePartResult> GivePartAsync(Guid ownerId, Guid requestId, int grams)
+    {
+        if (grams < 1)
+        {
+            return new(TransitionOutcome.InvalidAmount);
+        }
+
+        Guid? usedUp = null;
+        var outcome = await TransitionAsync(ownerId, requestId, RequestTransition.GivePart, async request =>
+        {
+            var (filament, givable) = await GivableFilamentAsync(request);
+            if (filament is null || givable != TransitionOutcome.Done)
+            {
+                return givable;
+            }
+
+            usedUp = filament.TakeOff(grams) ? filament.Id : null;
+            await filaments.SaveChangesAsync();
+            return TransitionOutcome.Done;
+        });
+        return new(outcome, outcome == TransitionOutcome.Done ? usedUp : null);
+    }
+
+    /// <summary>
+    /// Gives away the whole filament of an accepted request: it moves into the requester's inventory with every
+    /// detail, without their consent, and is not hidden there. Every other running request for it lapses.
+    /// Refused while the filament is lent for another request.
+    /// </summary>
+    public async Task<TransitionOutcome> GiveWholeAsync(Guid ownerId, Guid requestId)
+    {
+        IReadOnlyList<RequestEvent> lapsed = NoEvents;
+        var outcome = await TransitionAsync(ownerId, requestId, RequestTransition.GiveWhole, async request =>
+        {
+            var (filament, givable) = await GivableFilamentAsync(request);
+            if (filament is null || givable != TransitionOutcome.Done)
+            {
+                return givable;
+            }
+
+            filament.ChangeOwner(request.RequesterId);
+            lapsed = await LapseAsync(
+                [.. (await requests.ListRunningForFilamentAsync(filament.Id)).Where(other => other.Id != request.Id)],
+                causedBy: Party.Owner);
+            return TransitionOutcome.Done;
+        });
+        await DeliverAsync(lapsed);
+        return outcome;
+    }
+
+    /// <summary>
+    /// The filament of the request, if it can be given away: it still lies in the owner's inventory and is not lent.
+    /// </summary>
+    private async Task<(Filament? Filament, TransitionOutcome Outcome)> GivableFilamentAsync(Request request)
+    {
+        if (request.FilamentId is not { } filamentId || await filaments.FindAsync(request.OwnerId, filamentId) is not { } filament)
+        {
+            return (null, TransitionOutcome.NotAllowed);
+        }
+
+        return await HandedOverForAsync(filamentId) is not null ? (null, TransitionOutcome.FilamentLent) : (filament, TransitionOutcome.Done);
     }
 
     /// <summary>The owner's filaments that are lent, each with the user name of whom it is lent to.</summary>

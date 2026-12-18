@@ -9,7 +9,7 @@ public sealed class Filament
     public Guid Id { get; init; }
 
     /// <summary>The account whose inventory (Bestand) the filament lies in.</summary>
-    public required Guid OwnerId { get; init; }
+    public required Guid OwnerId { get; set; }
 
     public required string Manufacturer { get; set; }
 
@@ -72,6 +72,28 @@ public sealed class Filament
         Note = Note,
         CatalogId = CatalogId,
     };
+
+    /// <summary>
+    /// Moves the filament into another user's inventory with every detail it has; it is not hidden there.
+    /// </summary>
+    public void ChangeOwner(Guid newOwnerId)
+    {
+        OwnerId = newOwnerId;
+        IsHidden = false;
+    }
+
+    /// <summary>
+    /// Takes what was used or given away off the remaining amount, which never falls below 0 g;
+    /// the filament is then no longer unopened.
+    /// </summary>
+    /// <returns>Whether it ran out: it fell to 0 g, having had something left.</returns>
+    public bool TakeOff(int grams)
+    {
+        var before = RemainingGrams;
+        RemainingGrams = Math.Max(0, before - grams);
+        IsUnopened = false;
+        return before > 0 && RemainingGrams == 0;
+    }
 
     /// <summary>
     /// Sets the remaining amount, which is then no longer unopened if it changed.
