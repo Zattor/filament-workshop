@@ -44,6 +44,7 @@ public static class InfrastructureRegistration
             options.AccessDeniedPath = signInPath;
             options.ExpireTimeSpan = SessionLifetime;
             options.SlidingExpiration = true;
+            options.Events.OnValidatePrincipal = Sessions.ValidateAsync;
         });
         services
             .AddIdentityCore<AppUser>(options =>

@@ -3,9 +3,23 @@ namespace FilamentWorkshop.Core.Accounts;
 /// <summary>What the invited person chose when redeeming an invitation.</summary>
 public sealed record NewAccount(string Email, string UserName, string Password);
 
-/// <summary>Why an account could not be created as asked.</summary>
+/// <summary>An invitation that can still be redeemed, as the operator sees it; its link cannot be shown again.</summary>
+public sealed record OpenInvitation(Guid Id, DateTimeOffset ExpiresAt);
+
+/// <summary>An account as the operator sees it in the list of accounts; nobody else is shown the e-mail address.</summary>
+public sealed record AccountListing(Guid Id, string UserName, string Email, bool IsOperator);
+
+/// <summary>The account as the user themself sees it.</summary>
+public sealed record OwnAccount(string UserName, string Email, bool IsOperator);
+
+/// <summary>Why an account could not be created or changed as asked.</summary>
 public enum AccountProblem
 {
+    /// <summary>The change needs the current password, and what was given is not it.</summary>
+    CurrentPasswordWrong,
+
+    /// <summary>Too many wrong passwords; the account accepts none for a while, at sign-in neither.</summary>
+    TooManyAttempts,
     EmailInvalid,
     EmailTaken,
     UserNameInvalid,

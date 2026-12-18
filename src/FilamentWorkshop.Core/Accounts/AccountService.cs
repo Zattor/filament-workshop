@@ -37,6 +37,30 @@ public sealed class AccountService(
         return token;
     }
 
+    /// <summary>The invitations that can still be redeemed, the one expiring first on top.</summary>
+    public async Task<IReadOnlyList<OpenInvitation>> OpenInvitationsAsync() =>
+    [
+        .. (await invitations.ListUnredeemedAsync())
+            .Where(invitation => StateOf(invitation) == InvitationState.Valid)
+            .Select(invitation => new OpenInvitation(invitation.Id, invitation.ExpiresAt)),
+    ];
+
+    /// <summary>
+    /// Revokes an open invitation: from then on it is as if it had never been issued.
+    /// </summary>
+    /// <returns>False if the invitation was no longer open, so there was nothing to revoke.</returns>
+    public Task<bool> RevokeInvitationAsync(Guid invitationId) => unitOfWork.InTransactionAsync(async () =>
+    {
+        var invitation = await invitations.FindAsync(invitationId);
+        if (StateOf(invitation) != InvitationState.Valid)
+        {
+            return false;
+        }
+
+        await invitations.RemoveAsync(invitation!);
+        return true;
+    });
+
     public async Task<InvitationState> CheckInvitationAsync(string token) => StateOf(await invitations.FindByTokenHashAsync(Hash(token)));
 
     /// <summary>
@@ -56,7 +80,7 @@ public sealed class AccountService(
                 return new RedeemResult(state, []);
             }
 
-            if (account.UserName.Length is 0 or > AccountRules.MaximumUserNameLength)
+            if (!IsAllowedUserName(account.UserName))
             {
                 return new RedeemResult(state, [AccountProblem.UserNameInvalid]);
             }
@@ -83,6 +107,36 @@ public sealed class AccountService(
     public Task SignOutAsync() => accounts.SignOutAsync();
 
     public Task<bool> IsOperatorAsync(Guid accountId) => accounts.IsOperatorAsync(accountId);
+
+    public Task<OwnAccount> GetOwnAccountAsync(Guid accountId) => accounts.GetAsync(accountId);
+
+    /// <returns>The problems that kept the user name as it was; none if it is changed.</returns>
+    public async Task<IReadOnlyList<AccountProblem>> ChangeUserNameAsync(Guid accountId, string userName)
+    {
+        userName = userName.Trim();
+        return IsAllowedUserName(userName)
+            ? await accounts.ChangeUserNameAsync(accountId, userName)
+            : [AccountProblem.UserNameInvalid];
+    }
+
+    /// <summary>Changes the e-mail address the user signs in with; it takes the current password.</summary>
+    /// <returns>The problems that kept the e-mail address as it was; none if it is changed.</returns>
+    public Task<IReadOnlyList<AccountProblem>> ChangeEmailAsync(Guid accountId, string currentPassword, string email) =>
+        accounts.ChangeEmailAsync(accountId, currentPassword, email.Trim());
+
+    /// <summary>
+    /// Changes the password; it takes the current one. Every other device of the account is signed
+    /// out by this, the one making the request stays signed in.
+    /// </summary>
+    /// <returns>The problems that kept the password as it was; none if it is changed.</returns>
+    public Task<IReadOnlyList<AccountProblem>> ChangePasswordAsync(Guid accountId, string currentPassword, string newPassword) =>
+        accounts.ChangePasswordAsync(accountId, currentPassword, newPassword);
+
+    /// <summary>All accounts of the instance by user name, for the operator's eyes.</summary>
+    public async Task<IReadOnlyList<AccountListing>> ListAccountsAsync() =>
+        [.. (await accounts.ListAsync()).OrderBy(account => account.UserName, StringComparer.CurrentCultureIgnoreCase)];
+
+    private static bool IsAllowedUserName(string userName) => userName.Length is > 0 and <= AccountRules.MaximumUserNameLength;
 
     private InvitationState StateOf(Invitation? invitation) =>
         invitation?.StateAt(clock.UtcNow) ?? InvitationState.Unknown;

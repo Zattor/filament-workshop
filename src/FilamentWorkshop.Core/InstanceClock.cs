@@ -11,5 +11,6 @@ public sealed class InstanceClock(TimeProvider timeProvider, TimeZoneInfo timeZo
     /// <summary>Today's date in the instance's time zone.</summary>
     public DateOnly Today => DateOnly.FromDateTime(ToInstanceTime(UtcNow).DateTime);
 
-    private DateTimeOffset ToInstanceTime(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, timeZone);
+    /// <summary>The instant as a clock on the instance's wall shows it.</summary>
+    public DateTimeOffset ToInstanceTime(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, timeZone);
 }

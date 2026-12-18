@@ -10,13 +10,25 @@
 <p data-account>
     @if (isOperator)
     {
-        <text>Du bist als <strong>@HttpContext.User.Identity!.Name</strong> angemeldet und Betreiber dieser Instanz.</text>
+        <text>Du bist als <strong>@userName</strong> angemeldet und Betreiber dieser Instanz.</text>
     }
     else
     {
-        <text>Du bist als <strong>@HttpContext.User.Identity!.Name</strong> angemeldet.</text>
+        <text>Du bist als <strong>@userName</strong> angemeldet.</text>
     }
 </p>
+
+<nav class="list-group mb-3" aria-label="Einstellungen">
+    <a href="account" class="list-group-item list-group-item-action" data-own-account>Konto</a>
+</nav>
+
+@if (isOperator)
+{
+    <nav class="list-group mb-3" aria-label="Betreiber" data-operator-pages>
+        <a href="operator/invitations" class="list-group-item list-group-item-action">Einladungen</a>
+        <a href="operator/accounts" class="list-group-item list-group-item-action">Konten</a>
+    </nav>
+}
 
 <form method="post" @formname="sign-out" @onsubmit="SignOutAsync" data-sign-out>
     <AntiforgeryToken />
@@ -28,6 +40,7 @@
 @code {
     private DateOnly today;
     private bool isOperator;
+    private string userName = string.Empty;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -35,7 +48,10 @@
     protected override async Task OnInitializedAsync()
     {
         today = Clock.Today;
-        isOperator = await Accounts.IsOperatorAsync(HttpContext.User.AccountId());
+        // Asked of the accounts, not read from the session: a changed user name shows on every device at once.
+        var account = await Accounts.GetOwnAccountAsync(HttpContext.User.AccountId());
+        userName = account.UserName;
+        isOperator = account.IsOperator;
     }
 
     private async Task SignOutAsync()

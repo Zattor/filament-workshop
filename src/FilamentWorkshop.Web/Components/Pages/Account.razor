@@ -1,0 +1,136 @@
+@page "/account"
+@inject AccountService Accounts
+
+<PageTitle>Konto</PageTitle>
+
+<a href="more" data-back>Zurück</a>
+
+<h1>Konto</h1>
+
+@switch (changed)
+{
+    case Change.UserName:
+        <p class="alert alert-success" role="status">Dein Nutzername ist geändert.</p>
+        break;
+    case Change.Email:
+        <p class="alert alert-success" role="status">Deine E-Mail-Adresse ist geändert.</p>
+        break;
+    case Change.Password:
+        <p class="alert alert-success" role="status">Dein Passwort ist geändert. Auf allen anderen Geräten bist du jetzt abgemeldet.</p>
+        break;
+}
+
+@* Plain forms: the rules for an account live in Core, which names every problem. *@
+<form method="post" @formname="change-user-name" @onsubmit="ChangeUserNameAsync" class="mb-4" novalidate data-user-name>
+    <AntiforgeryToken />
+    <h2 class="h5">Nutzername</h2>
+    @if (attempted == Change.UserName)
+    {
+        <AccountProblems Of="problems" />
+    }
+    <div class="mb-3">
+        <label for="user-name" class="form-label">Nutzername</label>
+        <input id="user-name" name="UserName" value="@(UserName ?? account.UserName)" class="form-control" autocomplete="nickname" maxlength="@AccountRules.MaximumUserNameLength" aria-describedby="user-name-hint" />
+        <div id="user-name-hint" class="form-text">Unter diesem Namen sehen dich deine Freunde.</div>
+    </div>
+    <button type="submit" class="btn btn-primary">Nutzername ändern</button>
+</form>
+
+<form method="post" @formname="change-email" @onsubmit="ChangeEmailAsync" class="mb-4" novalidate data-email>
+    <AntiforgeryToken />
+    <h2 class="h5">E-Mail-Adresse</h2>
+    @if (attempted == Change.Email)
+    {
+        <AccountProblems Of="problems" />
+    }
+    <div class="mb-3">
+        <label for="email" class="form-label">E-Mail-Adresse</label>
+        <input id="email" type="email" name="Email" value="@(Email ?? account.Email)" class="form-control" autocomplete="email" aria-describedby="email-hint" />
+        <div id="email-hint" class="form-text">Mit ihr meldest du dich an. Außer dir sieht sie nur der Betreiber.</div>
+    </div>
+    <div class="mb-3">
+        <label for="email-password" class="form-label">Aktuelles Passwort</label>
+        @* A plain input without a value: a password is never written back into the page. *@
+        <input id="email-password" type="password" name="EmailPassword" class="form-control" autocomplete="current-password" />
+    </div>
+    <button type="submit" class="btn btn-primary">E-Mail-Adresse ändern</button>
+</form>
+
+<form method="post" @formname="change-password" @onsubmit="ChangePasswordAsync" class="mb-4" novalidate data-password>
+    <AntiforgeryToken />
+    <h2 class="h5">Passwort</h2>
+    @if (attempted == Change.Password)
+    {
+        <AccountProblems Of="problems" />
+    }
+    <div class="mb-3">
+        <label for="current-password" class="form-label">Aktuelles Passwort</label>
+        <input id="current-password" type="password" name="CurrentPassword" class="form-control" autocomplete="current-password" />
+    </div>
+    <div class="mb-3">
+        <label for="new-password" class="form-label">Neues Passwort</label>
+        <input id="new-password" type="password" name="NewPassword" class="form-control" autocomplete="new-password" aria-describedby="new-password-hint" />
+        <div id="new-password-hint" class="form-text">Mindestens @AccountRules.MinimumPasswordLength Zeichen, sonst ist alles erlaubt. Danach bist du auf allen anderen Geräten abgemeldet.</div>
+    </div>
+    <button type="submit" class="btn btn-primary">Passwort ändern</button>
+</form>
+
+@code {
+    private OwnAccount account = default!;
+    private Change? attempted;
+    private Change? changed;
+    private IReadOnlyList<AccountProblem> problems = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "change-user-name")]
+    private string? UserName { get; set; }
+
+    [SupplyParameterFromForm(FormName = "change-email")]
+    private string? Email { get; set; }
+
+    [SupplyParameterFromForm(FormName = "change-email")]
+    private string? EmailPassword { get; set; }
+
+    [SupplyParameterFromForm(FormName = "change-password")]
+    private string? CurrentPassword { get; set; }
+
+    [SupplyParameterFromForm(FormName = "change-password")]
+    private string? NewPassword { get; set; }
+
+    private Guid AccountId => HttpContext.User.AccountId();
+
+    protected override async Task OnInitializedAsync() => account = await Accounts.GetOwnAccountAsync(AccountId);
+
+    private Task ChangeUserNameAsync() =>
+        ChangeAsync(Change.UserName, () => Accounts.ChangeUserNameAsync(AccountId, UserName ?? string.Empty));
+
+    private Task ChangeEmailAsync() =>
+        ChangeAsync(Change.Email, () => Accounts.ChangeEmailAsync(AccountId, EmailPassword ?? string.Empty, Email ?? string.Empty));
+
+    private Task ChangePasswordAsync() =>
+        ChangeAsync(Change.Password, () => Accounts.ChangePasswordAsync(AccountId, CurrentPassword ?? string.Empty, NewPassword ?? string.Empty));
+
+    private async Task ChangeAsync(Change change, Func<Task<IReadOnlyList<AccountProblem>>> apply)
+    {
+        attempted = change;
+        problems = await apply();
+        if (problems.Count > 0)
+        {
+            return;
+        }
+
+        // What was typed gives way to what is now stored, trimmed as the instance keeps it.
+        changed = change;
+        UserName = Email = null;
+        account = await Accounts.GetOwnAccountAsync(AccountId);
+    }
+
+    private enum Change
+    {
+        UserName,
+        Email,
+        Password,
+    }
+}

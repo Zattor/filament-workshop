@@ -3,6 +3,7 @@ using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure;
+using FilamentWorkshop.Web;
 using FilamentWorkshop.Web.Components;
 using Microsoft.AspNetCore.Authorization;
 
@@ -32,6 +33,7 @@ if (!Uri.TryCreate(builder.Configuration["PublicUrl"], UriKind.Absolute, out var
         "Set PublicUrl to the public address of the instance, for example https://filament.example.org.");
 }
 
+builder.Services.AddSingleton(new PublicAddress(publicUrl));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(services => new InstanceClock(services.GetRequiredService<TimeProvider>(), timeZone));
 builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login");
@@ -40,7 +42,10 @@ builder.Services.AddScoped<InventoryService>();
 
 // Every page asks for a sign-in unless it says otherwise.
 builder.Services.AddAuthorizationBuilder()
-    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy(OperatorOnly.Policy, policy => policy.RequireAuthenticatedUser().AddRequirements(new OperatorOnly()));
+builder.Services.AddScoped<IAuthorizationHandler, OperatorOnlyHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ForbiddenIsNotFound>();
 builder.Services.AddRequestLocalization(options =>
 {
     options.SetDefaultCulture(german.Name);
@@ -59,7 +64,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     {
         app.Logger.LogInformation(
             "No account exists yet. Whoever redeems this invitation becomes the operator: {Link}",
-            $"{publicUrl.ToString().TrimEnd('/')}/invitation/{token}");
+            app.Services.GetRequiredService<PublicAddress>().InvitationLink(token));
     }
 }
 
