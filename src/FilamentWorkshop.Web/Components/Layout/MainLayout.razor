@@ -10,11 +10,23 @@
         <NavLink href="inventory">Bestand</NavLink>
         <NavLink href="circle">Kreis</NavLink>
         <NavLink href="requests">Anfragen</NavLink>
-        <NavLink href="more">Mehr</NavLink>
+        @if (IsBelowMore)
+        {
+            @* These pages hang below "Mehr" without sharing its path, so NavLink cannot tell. *@
+            <a href="more" class="active" aria-current="page">Mehr</a>
+        }
+        else
+        {
+            <NavLink href="more">Mehr</NavLink>
+        }
     </nav>
 }
 
 @code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
+
+    private bool IsBelowMore =>
+        HttpContext is { Request.Path: var path }
+        && (path.StartsWithSegments("/account") || path.StartsWithSegments("/operator"));
 }

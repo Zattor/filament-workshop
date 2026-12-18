@@ -25,6 +25,21 @@ public class TabsTests
         Assert.Equal(title, page.Text("nav[data-tabs] a[aria-current=page]"));
     }
 
+    [Theory]
+    [InlineData("/account")]
+    [InlineData("/operator/invitations")]
+    [InlineData("/operator/accounts")]
+    public async Task Pages_reached_from_Mehr_keep_that_tab_marked(string path)
+    {
+        await using var instance = TestInstance.Start();
+        var browser = await instance.SignInOperatorAsync();
+
+        var page = await browser.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Equal("Mehr", page.Text("nav[data-tabs] a[aria-current=page]"));
+    }
+
     [Fact]
     public async Task Whoever_is_not_signed_in_sees_no_tabs()
     {
