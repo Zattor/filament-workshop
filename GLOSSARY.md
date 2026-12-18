@@ -32,6 +32,14 @@ _Vermeiden_: Filamentdatenbank, Stammdaten
 Eine Person aus dem Kreis, die die Anwendung verwendet.
 _Vermeiden_: User, Mitglied, Teilnehmer
 
+**Kreis**:
+Alle Nutzer einer Instanz. Wer eine Einladung einlöst, gehört sofort dazu; wer sein Konto verliert, scheidet aus.
+_Vermeiden_: Gruppe, Community, Freundesliste
+
+**Freund**:
+Aus Sicht eines Nutzers jeder andere Nutzer derselben Instanz. Es gibt keine Beziehung zwischen zwei Nutzern, die angelegt, bestätigt oder beendet wird.
+_Vermeiden_: Freundschaft, Kontakt, Freundschaftsanfrage
+
 **Konto**:
 Der Zugang eines Nutzers auf der Instanz; jeder Nutzer hat genau ein Konto.
 _Vermeiden_: Account, Profil, Login
