@@ -64,9 +64,14 @@ public sealed class InventoryService(IFilamentRepository filaments, IUnitOfWork 
             return RemainingChange.NotFound;
         }
 
-        return grams < 1
-            ? RemainingChange.Invalid
-            : await ChangeRemainingAsync(filament, Math.Max(0, filament.RemainingGrams - grams));
+        if (grams < 1)
+        {
+            return RemainingChange.Invalid;
+        }
+
+        var ranOut = filament.TakeOff(grams);
+        await filaments.SaveChangesAsync();
+        return ranOut ? RemainingChange.UsedUp : RemainingChange.Saved;
     }
 
     /// <summary>

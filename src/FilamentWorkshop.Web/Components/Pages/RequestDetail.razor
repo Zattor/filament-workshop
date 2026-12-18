@@ -72,17 +72,47 @@
         </div>
     </form>
 }
-@if (OffersHandOver)
+@if (OffersHandOver || OffersGiveAway)
 {
-    @* Handing over lends the filament; it stays in the owner's inventory. *@
-    <form method="post" @formname="hand-over" @onsubmit="HandOverAsync" class="border-top pt-3" data-hand-over>
-        <AntiforgeryToken />
-        <button type="submit" class="btn btn-primary">Übergeben</button>
-    </form>
+    @* Handing over, giving part and giving the whole filament stand side by side, alike. *@
+    <div class="d-flex flex-wrap gap-2 border-top pt-3 mb-3" data-give-actions>
+        @if (OffersHandOver)
+        {
+            @* Handing over lends the filament; it stays in the owner's inventory. *@
+            <form method="post" @formname="hand-over" @onsubmit="HandOverAsync" data-hand-over>
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-primary">Übergeben</button>
+            </form>
+        }
+        @if (OffersGiveAway)
+        {
+            <a href="@($"requests/{Id}?give={GivePartQuery}")" class="btn btn-primary" data-give-part>Teilmenge abgeben</a>
+            <form method="post" @formname="give-whole" @onsubmit="GiveWholeAsync" data-give-whole>
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-primary">Ganzes Filament verschenken</button>
+            </form>
+        }
+    </div>
 }
 else if (view.CanHandOver && view.IsFilamentLentElsewhere)
 {
     <p class="border-top pt-3" data-lent-hint>@LentHint</p>
+}
+@if (OffersGivePart)
+{
+    <form method="post" @formname="give-part" @onsubmit="GivePartAsync" novalidate class="mb-3" data-give-part-form>
+        <AntiforgeryToken />
+        <label for="give-grams" class="form-label">Menge in g</label>
+        <div class="input-group">
+            <input id="give-grams" name="GivePart.Grams" value="@GivePart.Grams" class="form-control" inputmode="numeric" />
+            <span class="input-group-text">g</span>
+        </div>
+        @if (giveRefused)
+        {
+            <div class="validation-message">Gib die Menge in ganzen Gramm an, mindestens 1.</div>
+        }
+        <button type="submit" class="btn btn-primary mt-2">Abgeben</button>
+    </form>
 }
 @if (OffersReturn)
 {
@@ -130,7 +160,10 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     private const string Accept = "accept";
     private const string Decline = "decline";
 
-    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben kannst du es erst, wenn es zurück ist.";
+    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder abgeben kannst du es erst, wenn es zurück ist.";
+
+    /// <summary>The value of <see cref="Give"/> once "Teilmenge abgeben" is tapped.</summary>
+    private const string GivePartQuery = "part";
 
     private RequestView? view;
 
@@ -138,6 +171,7 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     private string? refusal;
 
     private bool returnRefused;
+    private bool giveRefused;
 
     /// <summary>
     /// While a form of the user's own side is being received, every form of that side is there to take it,
@@ -158,6 +192,13 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     [SupplyParameterFromForm(FormName = "return", Name = "Return")]
     private AmountInput ReturnInput { get; set; } = default!;
 
+    [SupplyParameterFromForm(FormName = "give-part", Name = "GivePart")]
+    private AmountInput GivePart { get; set; } = default!;
+
+    /// <summary>Which way of giving away was tapped; only giving part asks for more, the amount.</summary>
+    [SupplyParameterFromQuery(Name = "give")]
+    private string? Give { get; set; }
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
@@ -169,6 +210,13 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
     private bool OffersDecline => (view!.CanDecline && !view.CanAccept) || ReceivingFrom(Party.Owner);
 
     private bool OffersHandOver => (view!.CanHandOver && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
+
+    /// <summary>Giving away, like handing over, waits while the filament is lent for another request.</summary>
+    private bool OffersGiveAway => (view!.CanGiveAway && !view.IsFilamentLentElsewhere) || ReceivingFrom(Party.Owner);
+
+    /// <summary>The amount to give, once "Teilmenge abgeben" was tapped.</summary>
+    private bool OffersGivePart =>
+        (view!.CanGiveAway && !view.IsFilamentLentElsewhere && Give == GivePartQuery) || ReceivingFrom(Party.Owner) || giveRefused;
 
     private bool OffersReturn => view!.CanReturn || ReceivingFrom(Party.Owner);
 
@@ -192,7 +240,11 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
         {
             // Somebody else's request, or none at all.
             Navigation.NotFound();
+            return;
         }
+
+        // Filled in with the amount asked for, until the owner states another.
+        GivePart ??= new() { Grams = view.Request.Grams?.ToString(System.Globalization.CultureInfo.InvariantCulture) };
     }
 
     private async Task AnswerAsync()
@@ -251,6 +303,30 @@ else if (view.CanHandOver && view.IsFilamentLentElsewhere)
 
         ShowOutcome(result.Outcome);
     }
+
+    /// <summary>Gives part of the filament; if nothing is left of it, the inventory asks whether to delete it.</summary>
+    private async Task GivePartAsync()
+    {
+        if (GermanNumber.WholeNumber(GivePart.Grams) is not { } grams || grams < 1)
+        {
+            receiving = false;
+            giveRefused = true;
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        var result = await Requests.GivePartAsync(UserId, Id, grams);
+        if (result.UsedUpFilamentId is { } usedUp)
+        {
+            receiving = false;
+            Navigation.NavigateTo($"/inventory/{usedUp}?ask={FilamentSheet.UsedUp}");
+            return;
+        }
+
+        ShowOutcome(result.Outcome);
+    }
+
+    private async Task GiveWholeAsync() => ShowOutcome(await Requests.GiveWholeAsync(UserId, Id));
 
     /// <summary>Shows the request anew after a change; a refused one says so and stays as it was.</summary>
     private void ShowOutcome(TransitionOutcome outcome)

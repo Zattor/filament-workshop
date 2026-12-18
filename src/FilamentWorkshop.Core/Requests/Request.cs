@@ -131,6 +131,9 @@ public enum RequestState
 
     /// <summary>zurückgegeben: the lent filament is back with its owner.</summary>
     Returned,
+
+    /// <summary>abgegeben: the owner gave away part of the filament, or the whole filament, which then changed owner.</summary>
+    GivenAway,
 }
 
 /// <summary>Who takes part in a request, and so who may move it on.</summary>
@@ -147,5 +150,5 @@ public static class RequestStates
 
     /// <summary>Closed (abgeschlossen): nothing leads out of it, and each side may delete it from its own list.</summary>
     public static bool IsClosed(this RequestState state) =>
-        state is RequestState.Declined or RequestState.Withdrawn or RequestState.Returned or RequestState.Lapsed;
+        state is RequestState.Declined or RequestState.Withdrawn or RequestState.Returned or RequestState.Lapsed or RequestState.GivenAway;
 }

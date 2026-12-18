@@ -10,7 +10,7 @@ namespace FilamentWorkshop.Tests;
 /// </summary>
 public class LendingTests
 {
-    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben kannst du es erst, wenn es zurück ist.";
+    private const string LentHint = "Das Filament ist gerade verliehen. Übergeben oder abgeben kannst du es erst, wenn es zurück ist.";
 
     [Fact]
     public async Task Handing_over_an_accepted_request_lends_the_filament_which_stays_in_the_owners_inventory()

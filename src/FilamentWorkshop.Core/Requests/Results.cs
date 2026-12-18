@@ -27,12 +27,21 @@ public enum TransitionOutcome
     /// <summary>The table of transitions does not allow it from this state, or not to this side.</summary>
     NotAllowed,
 
-    /// <summary>The filament is lent for another request: it has to be back before it can be handed over again.</summary>
+    /// <summary>
+    /// The filament is lent for another request: it has to be back before it can be handed over again,
+    /// or any of it given away.
+    /// </summary>
     FilamentLent,
 
-    /// <summary>The amount is no whole number of grams, or less than 0.</summary>
+    /// <summary>The amount is no whole number of grams, or less than the least allowed: 0 for what was used, 1 for what is given.</summary>
     InvalidAmount,
 }
+
+/// <summary>The outcome of giving away part of a filament.</summary>
+/// <param name="UsedUpFilamentId">
+/// The filament, if it fell to 0 g: whether to delete it is up to the owner, as when the remaining amount is changed.
+/// </param>
+public sealed record GivePartResult(TransitionOutcome Outcome, Guid? UsedUpFilamentId = null);
 
 /// <summary>The outcome of taking a lent filament back.</summary>
 /// <param name="UsedUpFilamentId">

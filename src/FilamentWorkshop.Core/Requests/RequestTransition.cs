@@ -33,6 +33,12 @@ public sealed class RequestTransition
     /// <summary>The owner takes a lent filament back, with what was used of it.</summary>
     public static RequestTransition Return { get; } = new(RequestState.Returned, Party.Owner, RequestState.HandedOver);
 
+    /// <summary>The owner gives away part of the filament of an accepted request; their remaining amount falls by it.</summary>
+    public static RequestTransition GivePart { get; } = new(RequestState.GivenAway, Party.Owner, RequestState.Accepted);
+
+    /// <summary>The owner gives away the whole filament of an accepted request; it changes owner.</summary>
+    public static RequestTransition GiveWhole { get; } = new(RequestState.GivenAway, Party.Owner, RequestState.Accepted);
+
     public RequestState To { get; }
 
     private Party By { get; }

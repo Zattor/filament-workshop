@@ -19,6 +19,9 @@ public sealed record RequestView(Request Request, Party Side, string OtherUserNa
 
     public bool CanDecline => RequestTransition.Decline.IsAllowed(Request.State, Side);
 
+    /// <summary>Giving part of the filament, or all of it; the owner's filament is needed for either.</summary>
+    public bool CanGiveAway => RequestTransition.GivePart.IsAllowed(Request.State, Side) && Request.FilamentId is not null;
+
     public bool CanWithdraw => RequestTransition.Withdraw.IsAllowed(Request.State, Side);
 
     /// <summary>Whether this side may delete the request from its own list.</summary>
