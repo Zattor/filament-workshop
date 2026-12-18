@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
@@ -140,4 +142,11 @@ public sealed record Page(Uri Url, HttpStatusCode Status, IHtmlDocument Document
 }
 
 /// <summary>A file as the browser received it, byte for byte.</summary>
-public sealed record Download(Uri Url, HttpStatusCode Status, string? ContentType, string? ContentDisposition, byte[] Content);
+public sealed record Download(Uri Url, HttpStatusCode Status, string? ContentType, string? ContentDisposition, byte[] Content)
+{
+    /// <summary>The media type alone, without parameters such as the charset.</summary>
+    public string? MediaType => ContentType is null ? null : MediaTypeHeaderValue.Parse(ContentType).MediaType;
+
+    /// <summary>The content read as UTF-8 text, for scripts and the manifest.</summary>
+    public string Text => Encoding.UTF8.GetString(Content);
+}
