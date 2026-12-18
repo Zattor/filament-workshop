@@ -46,3 +46,9 @@ public sealed record FriendInventory(Friend Owner, IReadOnlyList<FriendFilament>
 {
     public int TotalRemainingGrams => Filaments.Sum(filament => filament.RemainingGrams);
 }
+
+/// <summary>A friend as listed on the page of the own sharing.</summary>
+public sealed record SharedFriend(Friend Friend, bool IsIncluded);
+
+/// <summary>A filament found by the search in the circle, together with the friend it lies with.</summary>
+public sealed record CircleHit(Friend Owner, FriendFilament Filament);

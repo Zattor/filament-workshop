@@ -29,5 +29,5 @@
     private bool IsBelowMore =>
         HttpContext is { Request.Path: var path }
         && (path.StartsWithSegments("/account") || path.StartsWithSegments("/operator") || path.StartsWithSegments("/catalog")
-            || path.StartsWithSegments("/data-notice"));
+            || path.StartsWithSegments("/data-notice") || path.StartsWithSegments("/sharing"));
 }
