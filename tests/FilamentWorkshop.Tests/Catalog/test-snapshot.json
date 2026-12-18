@@ -1,0 +1,39 @@
+{
+  "version": "test-1",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "license": "MIT",
+  "brands": [
+    { "id": "b-prusament", "name": "Prusament", "slug": "prusament", "origin": "CZ" },
+    { "id": "b-polymaker", "name": "Polymaker", "slug": "polymaker", "origin": "CN" }
+  ],
+  "materials": [
+    { "id": "m-prusament-petg", "brand_id": "b-prusament", "material": "PETG", "slug": "PETG" },
+    { "id": "m-prusament-pla", "brand_id": "b-prusament", "material": "PLA", "slug": "PLA" },
+    { "id": "m-prusament-asa", "brand_id": "b-prusament", "material": "ASA", "slug": "ASA" },
+    { "id": "m-polymaker-pla", "brand_id": "b-polymaker", "material": "PLA", "slug": "PLA" }
+  ],
+  "filaments": [
+    { "id": "f-prusament-petg", "brand_id": "b-prusament", "material_id": "m-prusament-petg", "name": "Prusament PETG", "slug": "prusament_petg", "material": "PETG", "discontinued": false },
+    { "id": "f-prusament-pla-galaxy", "brand_id": "b-prusament", "material_id": "m-prusament-pla", "name": "Prusament PLA Galaxy", "slug": "prusament_pla_galaxy", "material": "PLA", "discontinued": false },
+    { "id": "f-prusament-asa", "brand_id": "b-prusament", "material_id": "m-prusament-asa", "name": "asa", "slug": "asa", "material": "ASA", "discontinued": false },
+    { "id": "f-polymaker-polyterra", "brand_id": "b-polymaker", "material_id": "m-polymaker-pla", "name": "PolyTerra PLA", "slug": "polyterra_pla", "material": "PLA", "discontinued": false }
+  ],
+  "variants": [
+    { "id": "v-petg-jet-black", "filament_id": "f-prusament-petg", "slug": "jet_black", "name": "Jet Black", "color_hex": "#2B2B2B", "discontinued": false },
+    { "id": "v-pla-galaxy-black", "filament_id": "f-prusament-pla-galaxy", "slug": "galaxy_black", "name": "Galaxy Black", "color_hex": "#3D3E3D", "discontinued": false },
+    { "id": "v-asa-signal-white", "filament_id": "f-prusament-asa", "slug": "signal_white", "name": "Signal White", "color_hex": "#F4F4F4", "discontinued": false },
+    { "id": "v-pla-galaxy-broken", "filament_id": "f-prusament-pla-galaxy", "slug": "galaxy_broken", "name": "Galaxy Broken", "color_hex": "red; background-image: url(x)", "discontinued": false },
+    { "id": "v-polyterra-sakura", "filament_id": "f-polymaker-polyterra", "slug": "sakura_pink", "name": "Sakura Pink", "color_hex": "#E8A0B4", "discontinued": true }
+  ],
+  "sizes": [
+    { "id": "s-1", "variant_id": "v-petg-jet-black", "filament_weight": 1000, "diameter": 1.75, "discontinued": false },
+    { "id": "s-2", "variant_id": "v-petg-jet-black", "filament_weight": 2000, "diameter": 1.75, "discontinued": false },
+    { "id": "s-3", "variant_id": "v-petg-jet-black", "filament_weight": 1000, "diameter": 1.75, "container_material": "refill", "discontinued": false },
+    { "id": "s-4", "variant_id": "v-petg-jet-black", "filament_weight": 750, "diameter": 2.85, "discontinued": false },
+    { "id": "s-5", "variant_id": "v-petg-jet-black", "filament_weight": 1000, "diameter": 3.0, "discontinued": false },
+    { "id": "s-6", "variant_id": "v-pla-galaxy-black", "filament_weight": 1000, "diameter": 1.75, "discontinued": false },
+    { "id": "s-7", "variant_id": "v-polyterra-sakura", "filament_weight": 1000, "diameter": 1.75, "discontinued": false }
+  ],
+  "stores": [],
+  "purchase_links": []
+}

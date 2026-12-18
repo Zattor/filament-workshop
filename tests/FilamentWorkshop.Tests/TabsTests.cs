@@ -29,6 +29,7 @@ public class TabsTests
     [InlineData("/account")]
     [InlineData("/operator/invitations")]
     [InlineData("/operator/accounts")]
+    [InlineData("/catalog")]
     public async Task Pages_reached_from_Mehr_keep_that_tab_marked(string path)
     {
         await using var instance = TestInstance.Start();

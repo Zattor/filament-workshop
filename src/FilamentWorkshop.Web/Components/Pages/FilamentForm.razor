@@ -1,7 +1,8 @@
-@page "/inventory/new"
+@page "/inventory/new/details"
 @page "/inventory/{Id:guid}/edit"
 @using System.Globalization
 @inject InventoryService Inventory
+@inject CatalogService Catalog
 @inject NavigationManager Navigation
 
 @if (notFound)
@@ -12,18 +13,9 @@
 
 <PageTitle>@Title</PageTitle>
 
-<a href="@(Id is null ? "inventory" : $"inventory/{Id}")" data-back>Zurück</a>
+<a href="@(Id is null ? "inventory/new" : $"inventory/{Id}")" data-back>Zurück</a>
 
 <h1>@Title</h1>
-
-@if (saved == 1)
-{
-    <p class="alert alert-success" role="status" data-saved>Das Filament ist gespeichert.</p>
-}
-else if (saved > 1)
-{
-    <p class="alert alert-success" role="status" data-saved>@saved Filamente sind gespeichert.</p>
-}
 
 @*
     A plain form, not EditForm with DataAnnotations as on the sign-in page: the rules for a filament
@@ -32,6 +24,11 @@ else if (saved > 1)
 *@
 <form method="post" @formname="filament" @onsubmit="SaveAsync" novalidate data-filament-form>
     <AntiforgeryToken />
+    @if (Id is null)
+    {
+        @* Never shown: the reference to the catalogue variant the details were suggested from. *@
+        <input type="hidden" name="Input.CatalogId" value="@Input.CatalogId" />
+    }
 
     @if (Has(FilamentProblem.TextTooLong))
     {
@@ -40,7 +37,13 @@ else if (saved > 1)
 
     <div class="mb-3">
         <label for="manufacturer" class="form-label">Hersteller</label>
-        <input id="manufacturer" name="Input.Manufacturer" value="@Input.Manufacturer" class="form-control" maxlength="@FilamentRules.MaximumTextLength" />
+        <input id="manufacturer" name="Input.Manufacturer" value="@Input.Manufacturer" class="form-control" maxlength="@FilamentRules.MaximumTextLength" list="manufacturers" autocomplete="off" />
+        <datalist id="manufacturers">
+            @foreach (var manufacturer in inputHelp.Manufacturers)
+            {
+                <option value="@manufacturer"></option>
+            }
+        </datalist>
         @if (Has(FilamentProblem.ManufacturerMissing))
         {
             <div class="validation-message">Gib den Hersteller ein.</div>
@@ -48,7 +51,13 @@ else if (saved > 1)
     </div>
     <div class="mb-3">
         <label for="material" class="form-label">Material</label>
-        <input id="material" name="Input.Material" value="@Input.Material" class="form-control" maxlength="@FilamentRules.MaximumTextLength" />
+        <input id="material" name="Input.Material" value="@Input.Material" class="form-control" maxlength="@FilamentRules.MaximumTextLength" list="materials" autocomplete="off" />
+        <datalist id="materials">
+            @foreach (var material in inputHelp.Materials)
+            {
+                <option value="@material"></option>
+            }
+        </datalist>
         @if (Has(FilamentProblem.MaterialMissing))
         {
             <div class="validation-message">Gib das Material ein.</div>
@@ -116,6 +125,23 @@ else if (saved > 1)
         </div>
     </div>
 
+    @if (variant is { Sizes.Count: > 0 })
+    {
+        @* Each size of the variant supplies nominal weight and diameter; the script spares the round trip. *@
+        <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Größen" data-sizes>
+            @for (var index = 0; index < variant.Sizes.Count; index++)
+            {
+                var size = variant.Sizes[index];
+                var weight = size.NominalWeightGrams.ToString(CultureInfo.InvariantCulture);
+                var diameter = DiameterValue(size.DiameterMillimeters);
+                var chosen = Input.NominalWeightGrams == weight && Input.Diameter == diameter;
+                <a href="@($"inventory/new/details?variant={Uri.EscapeDataString(variant.Id)}&size={index}")"
+                   class="@(chosen ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline-secondary")" aria-current="@(chosen ? "true" : null)"
+                   data-size-weight="@weight" data-size-diameter="@diameter">@($"{size.NominalWeightGrams:N0} g · {size.DiameterMillimeters:0.00} mm")</a>
+            }
+        </nav>
+    }
+
     @* Editing changes one filament; further ones come from duplicating it. *@
     @if (Id is null)
     {
@@ -181,15 +207,31 @@ else if (saved > 1)
     /// <summary>What the filament being edited had left when the form was sent.</summary>
     private int remainingBefore;
 
-    /// <summary>How many filaments the form saved just before it was opened for a further one.</summary>
-    private int saved;
-
     /// <summary>More than one filament is asked for: they are all unopened and full.</summary>
     private bool several;
     private bool asksForRemaining;
 
+    /// <summary>Spellings of manufacturers and materials offered while typing; any other is welcome too.</summary>
+    private InputHelp inputHelp = new([], []);
+
+    /// <summary>The catalogue variant whose sizes the form offers; null without one.</summary>
+    private CatalogVariant? variant;
+
+    /// <summary>A suggestion from the catalogue: the id of its variant.</summary>
+    [SupplyParameterFromQuery(Name = "variant")]
+    private string? VariantId { get; set; }
+
+    /// <summary>Which of the variant's sizes was chosen; the first if none.</summary>
     [SupplyParameterFromQuery]
-    private string? Saved { get; set; }
+    private int? Size { get; set; }
+
+    /// <summary>A suggestion from the own inventory: the filament to duplicate.</summary>
+    [SupplyParameterFromQuery(Name = "filament")]
+    private Guid? FilamentId { get; set; }
+
+    /// <summary>The search text, when a filament is added without a suggestion.</summary>
+    [SupplyParameterFromQuery]
+    private string? Text { get; set; }
 
     /// <summary>The filament being edited; null when adding new ones.</summary>
     [Parameter]
@@ -217,11 +259,31 @@ else if (saved > 1)
             Input ??= FilamentInput.Of(filament);
             remainingBefore = filament.RemainingGrams;
         }
+        else if (Input is null && FilamentId is { } original
+            && await Inventory.GetFilamentAsync(HttpContext.User.AccountId(), original) is { } own)
+        {
+            // Duplicating: the same details, the catalogue id included, ready to change.
+            Input = FilamentInput.Of(own);
+            Input.Count = "1";
+        }
+        else if (Input is null && VariantId is not null && await Catalog.GetVariantAsync(VariantId) is { } suggested)
+        {
+            Input = FilamentInput.Of(suggested, Size ?? 0);
+        }
+
+        if (Id is null && (Input?.CatalogId ?? VariantId) is { } catalogId)
+        {
+            variant = await Catalog.GetVariantAsync(catalogId);
+        }
+
+        inputHelp = await Catalog.GetInputHelpAsync(HttpContext.User.AccountId());
 
         // What a fresh form starts with. A submitted form holds only what was sent: a field that
         // is missing stays empty, and an unticked box is not sent at all.
         Input ??= new()
         {
+            // Without a suggestion the search text is taken over.
+            Manufacturer = Text?.Trim(),
             CustomColorValue = DefaultCustomColorValue,
             Diameter = "1.75",
             NominalWeightGrams = "1000",
@@ -229,12 +291,6 @@ else if (saved > 1)
             Unopened = true,
         };
         ReadState();
-
-        // The form posts back to its own address; only the fresh form says what was saved before.
-        if (HttpMethods.IsGet(HttpContext.Request.Method) && int.TryParse(Saved, out var count))
-        {
-            saved = count;
-        }
     }
 
     private async Task SaveAsync()
@@ -273,7 +329,8 @@ else if (saved > 1)
             GermanNumber.WholeNumber(Input.NominalWeightGrams),
             Input.Unopened,
             remaining,
-            Input.Note);
+            Input.Note,
+            Input.CatalogId);
 
         if (unreadable.Count > 0)
         {
@@ -332,26 +389,56 @@ else if (saved > 1)
     private bool Has(FilamentProblem problem) => problems.Contains(problem);
 
 
+    private static string DiameterValue(decimal diameter) => diameter.ToString("0.00", CultureInfo.InvariantCulture);
+
     private sealed class FilamentInput
     {
+        /// <summary>A fresh form with the details of a catalogue variant and one of its sizes; the colour value as the catalogue gives it.</summary>
+        public static FilamentInput Of(CatalogVariant variant, int size)
+        {
+            var chosen = variant.Sizes.ElementAtOrDefault(size) ?? variant.Sizes.FirstOrDefault();
+            var (color, customColorValue) = ColorFields(variant.ColorValue);
+            return new()
+            {
+                Manufacturer = variant.Manufacturer,
+                Material = variant.Material,
+                ProductName = variant.ProductName,
+                ColorName = variant.ColorName,
+                Color = color,
+                CustomColorValue = customColorValue,
+                Diameter = chosen is null ? "1.75" : DiameterValue(chosen.DiameterMillimeters),
+                NominalWeightGrams = (chosen?.NominalWeightGrams ?? 1000).ToString(CultureInfo.InvariantCulture),
+                Count = "1",
+                Unopened = true,
+                CatalogId = variant.Id,
+            };
+        }
+
         public static FilamentInput Of(Filament filament)
         {
-            var fromPalette = Palette.Colors.Any(color => color.Value == filament.ColorValue);
+            var (color, customColorValue) = ColorFields(filament.ColorValue);
             return new()
             {
                 Manufacturer = filament.Manufacturer,
                 Material = filament.Material,
                 ProductName = filament.ProductName,
                 ColorName = filament.ColorName,
-                Color = fromPalette ? filament.ColorValue : CustomColor,
-                CustomColorValue = fromPalette ? DefaultCustomColorValue : filament.ColorValue,
+                Color = color,
+                CustomColorValue = customColorValue,
                 Diameter = filament.DiameterMillimeters?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty,
                 NominalWeightGrams = filament.NominalWeightGrams.ToString(CultureInfo.InvariantCulture),
                 Unopened = filament.IsUnopened,
                 RemainingGrams = filament.RemainingGrams.ToString(CultureInfo.InvariantCulture),
                 Note = filament.Note,
+                CatalogId = filament.CatalogId,
             };
         }
+
+        /// <summary>A colour value of the palette is picked there; any other is a tone of one's own.</summary>
+        private static (string Color, string CustomColorValue) ColorFields(string colorValue) =>
+            Palette.Colors.Any(color => color.Value == colorValue)
+                ? (colorValue, DefaultCustomColorValue)
+                : (CustomColor, colorValue);
 
         public string? Manufacturer { get; set; }
 
@@ -377,6 +464,8 @@ else if (saved > 1)
         public string? RemainingGrams { get; set; }
 
         public string? Note { get; set; }
+
+        public string? CatalogId { get; set; }
 
         /// <summary>Where to go after saving: <see cref="AddAnother"/> or, by default, the inventory.</summary>
         public string? Then { get; set; }

@@ -44,6 +44,12 @@ public sealed class Filament
     /// <summary>Free text that friends can read.</summary>
     public string? Note { get; set; }
 
+    /// <summary>
+    /// The id of the catalogue variant the filament was suggested from (Katalogkennung); never shown,
+    /// and kept when the filament is edited. Null for a filament added without a suggestion.
+    /// </summary>
+    public string? CatalogId { get; init; }
+
     /// <summary>A further, independent filament with the same details, in the same inventory.</summary>
     public Filament Copy() => new()
     {
@@ -58,6 +64,7 @@ public sealed class Filament
         RemainingGrams = RemainingGrams,
         IsUnopened = IsUnopened,
         Note = Note,
+        CatalogId = CatalogId,
     };
 
     /// <summary>

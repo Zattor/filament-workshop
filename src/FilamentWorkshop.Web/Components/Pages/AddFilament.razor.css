@@ -1,0 +1,31 @@
+#components-reconnect-modal,
+#components-reconnect-modal .reconnecting,
+#components-reconnect-modal .gone {
+    display: none;
+}
+
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-paused,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected,
+#components-reconnect-modal.components-reconnect-resume-failed {
+    display: block;
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: 5rem;
+    z-index: 1080;
+}
+
+#components-reconnect-modal.components-reconnect-show .reconnecting,
+#components-reconnect-modal.components-reconnect-retrying .reconnecting,
+#components-reconnect-modal.components-reconnect-paused .reconnecting {
+    display: block;
+}
+
+#components-reconnect-modal.components-reconnect-failed .gone,
+#components-reconnect-modal.components-reconnect-rejected .gone,
+#components-reconnect-modal.components-reconnect-resume-failed .gone {
+    display: block;
+}

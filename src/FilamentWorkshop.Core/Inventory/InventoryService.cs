@@ -30,6 +30,7 @@ public sealed class InventoryService(IFilamentRepository filaments)
             RemainingGrams = filament.RemainingGrams ?? nominalWeightGrams,
             IsUnopened = filament.IsUnopened,
             Note = filament.Note,
+            CatalogId = filament.CatalogId,
         })]);
         return [];
     }
@@ -67,6 +68,7 @@ public sealed class InventoryService(IFilamentRepository filaments)
 
     /// <summary>
     /// Replaces every detail of the filament with what was stated, by the same rules as adding one.
+    /// The catalogue id stays as it is: it is no detail the user states.
     /// </summary>
     /// <returns>The problems that kept the details from being saved; null if there is no such filament.</returns>
     public async Task<IReadOnlyList<FilamentProblem>?> UpdateFilamentAsync(Guid ownerId, Guid filamentId, NewFilament details)
@@ -183,6 +185,7 @@ public sealed class InventoryService(IFilamentRepository filaments)
         ColorName = filament.ColorName.Trim(),
         ColorValue = filament.ColorValue.Trim().ToLowerInvariant(),
         Note = TrimmedOrNull(filament.Note),
+        CatalogId = TrimmedOrNull(filament.CatalogId),
     };
 
     private static string? TrimmedOrNull(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

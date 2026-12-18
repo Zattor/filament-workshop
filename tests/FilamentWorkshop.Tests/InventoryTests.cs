@@ -38,7 +38,7 @@ public class InventoryTests
         await using var instance = TestInstance.Start();
         var browser = await instance.SignInOperatorAsync();
 
-        var form = await browser.GetAsync("/inventory/new");
+        var form = await browser.GetAsync("/inventory/new/details");
 
         Assert.Equal(
             ["Hersteller", "Material", "Produktbezeichnung (freiwillig)", "Farbname", "Durchmesser (freiwillig)", "Nenngewicht in g", "Anzahl", "ungeöffnet", "Restmenge in g", "Notiz (freiwillig, für Freunde sichtbar)"],
@@ -59,7 +59,7 @@ public class InventoryTests
         await using var instance = TestInstance.Start();
         var browser = await instance.SignInOperatorAsync();
 
-        var form = await browser.GetAsync("/inventory/new");
+        var form = await browser.GetAsync("/inventory/new/details");
 
         var palette = form.Document.QuerySelectorAll(".palette input[type=radio][name='Input.Color']");
         Assert.True(palette.Length >= 10);
@@ -90,7 +90,7 @@ public class InventoryTests
 
         var form = await AddFilamentAsync(browser, ("Input.ProductName", "Galaxy"), ("Input.NominalWeightGrams", ""), ("Input.Count", "viele"));
 
-        Assert.Equal("/inventory/new", form.Url.AbsolutePath);
+        Assert.Equal("/inventory/new/details", form.Url.AbsolutePath);
         Assert.Equal(
             [
                 "Gib den Hersteller ein.",
@@ -127,7 +127,7 @@ public class InventoryTests
     {
         await using var instance = TestInstance.Start();
         var browser = await instance.SignInOperatorAsync();
-        var form = await browser.GetAsync("/inventory/new");
+        var form = await browser.GetAsync("/inventory/new/details");
         form.Document.QuerySelector("[name='Input.CustomColorValue']")!.Remove();
 
         var refused = await browser.SubmitFormAsync(form, "form",
@@ -309,15 +309,16 @@ public class InventoryTests
     }
 
     [Fact]
-    public async Task Saving_and_adding_another_leads_back_to_an_empty_form()
+    public async Task Saving_and_adding_another_leads_back_to_the_search_and_then_to_an_empty_form()
     {
         await using var instance = TestInstance.Start();
         var browser = await instance.SignInOperatorAsync();
 
-        var form = await AddSomeFilamentAsync(browser, ("Input.Count", "2"), ("Input.Note", "aus dem Sammelkauf"), ("Input.Then", "another"));
+        var search = await AddSomeFilamentAsync(browser, ("Input.Count", "2"), ("Input.Note", "aus dem Sammelkauf"), ("Input.Then", "another"));
 
-        Assert.Equal("/inventory/new", form.Url.AbsolutePath);
-        Assert.Equal("2 Filamente sind gespeichert.", form.Text("[data-saved]"));
+        Assert.Equal("/inventory/new", search.Url.AbsolutePath);
+        Assert.Equal("2 Filamente sind gespeichert.", search.Text("[data-saved]"));
+        var form = await browser.GetAsync(search.Document.QuerySelector("a[data-without-suggestion]")!.GetAttribute("href")!);
         Assert.Equal("", Value(form, "Input.Manufacturer"));
         Assert.Equal("", Value(form, "Input.Note"));
         Assert.Equal("1", Value(form, "Input.Count"));
@@ -325,17 +326,18 @@ public class InventoryTests
     }
 
     [Fact]
-    public async Task What_was_saved_before_is_not_repeated_when_the_next_filament_is_refused()
+    public async Task What_was_saved_before_is_said_only_right_after_saving()
     {
         await using var instance = TestInstance.Start();
         var browser = await instance.SignInOperatorAsync();
-        var emptyForm = await AddSomeFilamentAsync(browser, ("Input.Then", "another"));
-        Assert.Equal("Das Filament ist gespeichert.", emptyForm.Text("[data-saved]"));
+        var search = await AddSomeFilamentAsync(browser, ("Input.Then", "another"));
+        Assert.Equal("Das Filament ist gespeichert.", search.Text("[data-saved]"));
 
-        var refused = await browser.SubmitFormAsync(emptyForm, "form");
+        var refused = await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new/details"), "form");
 
         Assert.Null(refused.Text("[data-saved]"));
         Assert.Contains("Gib den Hersteller ein.", Messages(refused));
+        Assert.Null((await browser.GetAsync("/inventory/new")).Text("[data-saved]"));
         Assert.Null((await browser.GetAsync("/inventory/new?saved=viele")).Text("[data-saved]"));
     }
 
@@ -469,6 +471,8 @@ public class InventoryTests
     [Theory]
     [InlineData("/inventory")]
     [InlineData("/inventory/new")]
+    [InlineData("/inventory/new/details")]
+    [InlineData("/catalog")]
     [InlineData("/inventory/0b8f2a4e-5d1c-4b7a-9e3f-1a2b3c4d5e6f")]
     [InlineData("/inventory/0b8f2a4e-5d1c-4b7a-9e3f-1a2b3c4d5e6f/edit")]
     public async Task The_inventory_asks_for_a_sign_in(string path)
@@ -479,7 +483,7 @@ public class InventoryTests
     }
 
     private static async Task<Page> AddFilamentAsync(Browser browser, params (string Name, string Value)[] fields) =>
-        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new"), "form", fields);
+        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new/details"), "form", fields);
 
     /// <summary>A filament that needs no further thought, with the given fields changed.</summary>
     private static Task<Page> AddSomeFilamentAsync(Browser browser, params (string Name, string Value)[] fields) =>

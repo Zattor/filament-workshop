@@ -5,6 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The catalogue snapshot ships with the application and is imported at the start. -->
+    <None Include="Catalog\*.json.gz" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\FilamentWorkshop.Core\FilamentWorkshop.Core.csproj" />
     <ProjectReference Include="..\FilamentWorkshop.Infrastructure\FilamentWorkshop.Infrastructure.csproj" />
   </ItemGroup>

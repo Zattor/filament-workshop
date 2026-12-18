@@ -1,0 +1,48 @@
+@page "/inventory/new"
+
+<PageTitle>Filament anlegen</PageTitle>
+
+<a href="inventory" data-back>Zurück</a>
+
+<h1>Filament anlegen</h1>
+
+@if (saved == 1)
+{
+    <p class="alert alert-success" role="status" data-saved>Das Filament ist gespeichert.</p>
+}
+else if (saved > 1)
+{
+    <p class="alert alert-success" role="status" data-saved>@saved Filamente sind gespeichert.</p>
+}
+
+@* The first of two steps: a suggestion, or none, leads to the form. *@
+<FilamentSearch Text="@Q" @rendermode="InteractiveServer" />
+
+@*
+    Blazor shows this in place of its own, English notice while the connection of the search is lost,
+    by the classes it sets on the element. The search holds nothing but its text, so reloading costs nothing.
+*@
+<div id="components-reconnect-modal" class="alert alert-warning" role="status" aria-live="polite">
+    <p class="reconnecting mb-0">Die Verbindung ist abgerissen. Die Vorschläge kommen zurück, sobald sie wieder steht.</p>
+    <p class="gone mb-0">Die Verbindung kommt nicht zurück.</p>
+    <a href="inventory/new" class="gone">Seite neu laden</a>
+</div>
+
+@code {
+    /// <summary>How many filaments the form saved just before this page was opened for a further one.</summary>
+    private int saved;
+
+    [SupplyParameterFromQuery]
+    private string? Q { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Saved { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (int.TryParse(Saved, out var count))
+        {
+            saved = count;
+        }
+    }
+}

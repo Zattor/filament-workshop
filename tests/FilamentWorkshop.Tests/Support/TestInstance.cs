@@ -19,6 +19,9 @@ public sealed partial class TestInstance : IAsyncDisposable
 {
     public const string PublicUrl = "https://filament.example";
 
+    /// <summary>The small catalogue snapshot every instance in the tests starts with, in the format of the Open Filament Database.</summary>
+    public static readonly string TestCatalogSnapshot = Path.Combine(AppContext.BaseDirectory, "Catalog", "test-snapshot.json");
+
     private readonly string? _timeZone;
     private WebApplicationFactory<Program> _baseFactory = null!;
     private WebApplicationFactory<Program> _factory = null!;
@@ -33,6 +36,9 @@ public sealed partial class TestInstance : IAsyncDisposable
     }
 
     public string DataDirectory { get; }
+
+    /// <summary>The catalogue snapshot the instance imports when it starts; change it before a restart to ship a newer one.</summary>
+    public string CatalogSnapshot { get; set; } = TestCatalogSnapshot;
 
     /// <summary>The instance's clock; advance it to let deadlines pass.</summary>
     public FakeTimeProvider Clock { get; }
@@ -147,6 +153,7 @@ public sealed partial class TestInstance : IAsyncDisposable
         {
             builder.UseSetting("DataDirectory", DataDirectory);
             builder.UseSetting("PublicUrl", PublicUrl);
+            builder.UseSetting("CatalogSnapshot", CatalogSnapshot);
             if (_timeZone is not null)
             {
                 builder.UseSetting("TimeZone", _timeZone);

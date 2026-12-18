@@ -1,6 +1,8 @@
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
+using FilamentWorkshop.Infrastructure.Catalog;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +17,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<Filament> Filaments => Set<Filament>();
+
+    public DbSet<CatalogVariant> CatalogVariants => Set<CatalogVariant>();
+
+    internal DbSet<CatalogVersion> CatalogVersions => Set<CatalogVersion>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -34,5 +40,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             .WithMany()
             .HasForeignKey(filament => filament.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // The catalogue is a copy of the snapshot that ships with the application, replaced as a whole.
+        builder.Entity<CatalogVariant>(variant =>
+        {
+            variant.OwnsMany(entry => entry.Sizes, size =>
+            {
+                size.ToTable("CatalogSizes");
+                size.WithOwner().HasForeignKey("VariantId");
+                size.Property<int>("Id").ValueGeneratedOnAdd();
+                size.HasKey("Id");
+            });
+        });
     }
 }

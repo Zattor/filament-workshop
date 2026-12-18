@@ -41,10 +41,45 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("Invitations");
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorValue")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDiscontinued")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Manufacturer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Material")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProductName")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CatalogVariants");
+                });
+
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CatalogId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ColorName")
@@ -163,6 +198,21 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("FilamentWorkshop.Infrastructure.Catalog.CatalogVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CatalogVersions");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -223,6 +273,37 @@ namespace FilamentWorkshop.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("FilamentWorkshop.Core.Catalog.CatalogVariant", b =>
+                {
+                    b.OwnsMany("FilamentWorkshop.Core.Catalog.CatalogSize", "Sizes", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<decimal>("DiameterMillimeters")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("NominalWeightGrams")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("VariantId")
+                                .IsRequired()
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("VariantId");
+
+                            b1.ToTable("CatalogSizes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("VariantId");
+                        });
+
+                    b.Navigation("Sizes");
                 });
 
             modelBuilder.Entity("FilamentWorkshop.Core.Inventory.Filament", b =>

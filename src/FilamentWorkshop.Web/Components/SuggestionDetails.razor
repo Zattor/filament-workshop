@@ -1,0 +1,30 @@
+@* What a suggestion shows of the details it fills in. *@
+<span class="color-dot" style="background-color: @ColorValue" data-color-value></span>
+<div class="flex-grow-1">
+    <div>
+        <strong data-manufacturer>@Manufacturer</strong>
+        <span class="ms-1" data-material>@Material</span>
+        @if (ProductName is not null)
+        {
+            <span class="ms-1" data-product-name>@ProductName</span>
+        }
+    </div>
+    <div class="text-secondary" data-color-name>@ColorName</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Manufacturer { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Material { get; set; } = default!;
+
+    [Parameter]
+    public string? ProductName { get; set; }
+
+    [Parameter, EditorRequired]
+    public string ColorName { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string ColorValue { get; set; } = default!;
+}

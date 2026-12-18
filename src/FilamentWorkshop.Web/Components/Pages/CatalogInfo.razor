@@ -1,0 +1,36 @@
+@page "/catalog"
+@inject CatalogService Catalog
+
+<PageTitle>Katalog</PageTitle>
+
+<a href="more" data-back>Zurück</a>
+
+<h1>Katalog</h1>
+
+<p>
+    Die Vorschläge beim Anlegen eines Filaments kommen aus der
+    <a href="https://openfilamentdatabase.org" data-source>Open Filament Database</a>.
+    Sie steht unter der MIT-Lizenz; ihr <a href="open-filament-database-license.txt" data-license>Lizenztext</a> liegt der Instanz bei.
+</p>
+
+<p>
+    Die Instanz bringt eine Kopie des Katalogs mit und fragt beim Suchen niemanden außerhalb.
+    Einen neueren Katalog bekommt sie mit einer neuen Version der Anwendung.
+</p>
+
+@if (version is not null)
+{
+    <p class="text-secondary small">Stand des Katalogs: <span data-version>@version</span></p>
+}
+else
+{
+    <p class="text-secondary small" data-no-catalog>Diese Instanz hat keinen Katalog.</p>
+}
+
+<p>Fehlt ein Filament oder stimmt eine Angabe nicht? Ergänzen kann man den Katalog bei der Open Filament Database selbst.</p>
+
+@code {
+    private string? version;
+
+    protected override async Task OnInitializedAsync() => version = await Catalog.GetVersionAsync();
+}

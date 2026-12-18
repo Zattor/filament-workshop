@@ -1,6 +1,7 @@
 using System.Globalization;
 using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure;
 using FilamentWorkshop.Web;
@@ -36,9 +37,15 @@ if (!Uri.TryCreate(builder.Configuration["PublicUrl"], UriKind.Absolute, out var
 builder.Services.AddSingleton(new PublicAddress(publicUrl));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(services => new InstanceClock(services.GetRequiredService<TimeProvider>(), timeZone));
-builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login");
+// The catalogue ships with the application and is never fetched from third parties.
+var catalogSnapshot = Path.GetFullPath(
+    builder.Configuration["CatalogSnapshot"] ?? Path.Combine("Catalog", "open-filament-database.json.gz"),
+    AppContext.BaseDirectory);
+
+builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot);
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<CatalogService>();
 
 // Every page asks for a sign-in unless it says otherwise.
 builder.Services.AddAuthorizationBuilder()
@@ -51,11 +58,29 @@ builder.Services.AddRequestLocalization(options =>
     options.SetDefaultCulture(german.Name);
     options.RequestCultureProviders.Clear();
 });
-builder.Services.AddRazorComponents();
+builder.Services.AddCascadingAuthenticationState();
+// Static server rendering throughout; only the search with suggestions is interactive (ADR 0003).
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 var app = builder.Build();
 
 await app.Services.MigrateDatabaseAsync();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var started = TimeProvider.System.GetTimestamp();
+    if (await scope.ServiceProvider.GetRequiredService<CatalogService>().ImportAsync())
+    {
+        app.Logger.LogInformation(
+            "Imported the catalogue snapshot {Path} in {Seconds:0.0} s.",
+            catalogSnapshot,
+            TimeProvider.System.GetElapsedTime(started).TotalSeconds);
+    }
+    else if (!File.Exists(catalogSnapshot))
+    {
+        app.Logger.LogWarning("No catalogue snapshot at {Path}; adding filaments offers no suggestions from the catalogue.", catalogSnapshot);
+    }
+}
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -83,7 +108,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 
 // The instance opens on the inventory.
 app.MapGet("/", () => Results.Redirect("/inventory"));
-app.MapRazorComponents<App>();
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();
 

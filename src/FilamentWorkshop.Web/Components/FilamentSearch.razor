@@ -1,0 +1,107 @@
+@*
+    The search with suggestions when adding a filament: the one interactive component of the application
+    (ADR 0003). It holds nothing but the search text, so a lost connection costs nothing. Without a
+    connection it still works as a plain form that asks the page for the suggestions.
+*@
+@inject CatalogService Catalog
+@implements IDisposable
+
+<form method="get" action="inventory/new" role="search" class="mb-3" data-search>
+    <label for="search" class="form-label">Hersteller, Material, Produktbezeichnung oder Farbname</label>
+    <input id="search" type="search" name="q" class="form-control" autocomplete="off"
+           @bind="text" @bind:event="oninput" @bind:after="SuggestAsync" />
+</form>
+
+@if (suggestions.Own.Count > 0)
+{
+    <section class="mb-3" data-own-hits>
+        <h2 class="fs-6 text-secondary">Aus deinem Bestand</h2>
+        <div class="list-group">
+            @foreach (var filament in suggestions.Own)
+            {
+                <a href="@($"inventory/new/details?filament={filament.Id}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3" data-hit>
+                    <SuggestionDetails Manufacturer="@filament.Manufacturer" Material="@filament.Material" ProductName="@filament.ProductName"
+                                       ColorName="@filament.ColorName" ColorValue="@filament.ColorValue" />
+                    <span class="text-secondary small">duplizieren</span>
+                </a>
+            }
+        </div>
+    </section>
+}
+
+@if (suggestions.Catalog.Count > 0)
+{
+    <section class="mb-3" data-catalog-hits>
+        <h2 class="fs-6 text-secondary">Aus dem Katalog</h2>
+        <div class="list-group">
+            @foreach (var variant in suggestions.Catalog)
+            {
+                <a href="@($"inventory/new/details?variant={Uri.EscapeDataString(variant.Id)}")" class="list-group-item list-group-item-action d-flex align-items-center gap-3" data-hit>
+                    <SuggestionDetails Manufacturer="@variant.Manufacturer" Material="@variant.Material" ProductName="@variant.ProductName"
+                                       ColorName="@variant.ColorName" ColorValue="@variant.ColorValue" />
+                    @if (variant.IsDiscontinued)
+                    {
+                        <span class="badge text-bg-light" data-discontinued>nicht mehr lieferbar</span>
+                    }
+                </a>
+            }
+        </div>
+    </section>
+}
+
+<a href="@WithoutSuggestion" class="btn btn-outline-primary" data-without-suggestion>Ohne Vorschlag anlegen</a>
+
+@code {
+    private string? text;
+    private Suggestions suggestions = new([], []);
+
+    /// <summary>The search text the page was asked for.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    /// <summary>The form without a suggestion takes over the search text.</summary>
+    private string WithoutSuggestion => string.IsNullOrWhiteSpace(text)
+        ? "inventory/new/details"
+        : $"inventory/new/details?text={Uri.EscapeDataString(text.Trim())}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        text = Text;
+        await SuggestAsync();
+    }
+
+    /// <summary>One search at a time: they share the circuit's database context.</summary>
+    private readonly SemaphoreSlim searching = new(1, 1);
+
+    /// <summary>Counts what was typed, so that a search for text since replaced shows nothing.</summary>
+    private int typed;
+
+    private async Task SuggestAsync()
+    {
+        var mine = ++typed;
+        await searching.WaitAsync();
+        try
+        {
+            if (mine != typed)
+            {
+                return; // something newer was typed meanwhile; its own search follows
+            }
+
+            var user = (await AuthenticationState).User;
+            var found = await Catalog.SuggestAsync(user.AccountId(), text);
+            if (mine == typed)
+            {
+                suggestions = found;
+            }
+        }
+        finally
+        {
+            searching.Release();
+        }
+    }
+
+    public void Dispose() => searching.Dispose();
+}

@@ -6,8 +6,11 @@
 
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.11.1" />
+    <PackageReference Include="bunit" Version="2.15.2" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
+    <!-- bUnit brings 10.0.13, which has a known high-severity advisory (GHSA-rqwp-67g9-2w53); keep it at the patched version. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="NetArchTest.Rules" Version="1.3.2" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -16,6 +19,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FilamentWorkshop.Web\FilamentWorkshop.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Catalog\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

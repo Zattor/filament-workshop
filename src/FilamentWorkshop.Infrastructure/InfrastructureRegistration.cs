@@ -1,7 +1,9 @@
 using FilamentWorkshop.Core;
 using FilamentWorkshop.Core.Accounts;
+using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
+using FilamentWorkshop.Infrastructure.Catalog;
 using FilamentWorkshop.Infrastructure.Inventory;
 using FilamentWorkshop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -22,7 +24,8 @@ public static class InfrastructureRegistration
 
     /// <param name="dataDirectory">Absolute path of the directory that holds the SQLite file.</param>
     /// <param name="signInPath">The page a request without a session is sent to.</param>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string dataDirectory, string signInPath)
+    /// <param name="catalogSnapshot">Absolute path of the catalogue snapshot that ships with the application.</param>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string dataDirectory, string signInPath, string catalogSnapshot)
     {
         var connectionString = new SqliteConnectionStringBuilder
         {
@@ -66,6 +69,8 @@ public static class InfrastructureRegistration
         services.AddScoped<IInvitationRepository, InvitationRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IFilamentRepository, FilamentRepository>();
+        services.AddScoped<ICatalogRepository, CatalogRepository>();
+        services.AddSingleton<ICatalogSource>(new OpenFilamentDatabaseSnapshot(catalogSnapshot));
 
         return services;
     }

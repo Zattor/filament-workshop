@@ -54,7 +54,7 @@ public static class FilamentRules
         Require(filament.Material.Length > 0, FilamentProblem.MaterialMissing);
         Require(filament.ColorName.Length > 0, FilamentProblem.ColorNameMissing);
         Require(
-            new[] { filament.Manufacturer, filament.Material, filament.ProductName, filament.ColorName }
+            new[] { filament.Manufacturer, filament.Material, filament.ProductName, filament.ColorName, filament.CatalogId }
                 .All(text => text is null || text.Length <= MaximumTextLength)
             && (filament.Note is null || filament.Note.Length <= MaximumNoteLength),
             FilamentProblem.TextTooLong);
@@ -91,6 +91,7 @@ public static class FilamentRules
         return problems;
     }
 
-    private static bool IsColorValue(string value) =>
+    /// <summary>Whether the text is a colour value as filaments keep it: <c>#rrggbb</c> in lower case.</summary>
+    public static bool IsColorValue(string value) =>
         value.Length == 7 && value[0] == '#' && value.Skip(1).All(digit => digit is >= '0' and <= '9' or >= 'a' and <= 'f');
 }

@@ -70,3 +70,30 @@ document.addEventListener('input', event => {
         }
     }
 });
+
+// A size chip of a catalogue variant fills in nominal weight and diameter. It is also a link
+// that asks the server for the same, so it works without this; this keeps what was typed.
+document.addEventListener('click', event => {
+    const chip = event.target.closest?.('form[data-filament-form] [data-sizes] a[data-size-weight]');
+    if (!chip) {
+        return;
+    }
+
+    event.preventDefault();
+    const form = chip.closest('form');
+    form.querySelector('[data-nominal-weight]').value = chip.dataset.sizeWeight;
+    form.querySelector('select[name="Input.Diameter"]').value = chip.dataset.sizeDiameter;
+    for (const other of form.querySelectorAll('[data-sizes] a')) {
+        const chosen = other === chip;
+        other.classList.toggle('btn-primary', chosen);
+        other.classList.toggle('btn-outline-secondary', !chosen);
+        if (chosen) {
+            other.setAttribute('aria-current', 'true');
+        } else {
+            other.removeAttribute('aria-current');
+        }
+    }
+
+    // Keeps the remaining amount and the rest of the form in step, as typing would.
+    form.querySelector('[data-nominal-weight]').dispatchEvent(new Event('input', { bubbles: true }));
+}, { capture: true }); // before Blazor's enhanced navigation follows the link

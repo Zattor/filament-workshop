@@ -332,7 +332,7 @@ public class FilamentSheetTests
 
     /// <summary>A filament that needs no further thought, with the given fields changed; returns the inventory.</summary>
     private static async Task<Page> AddSomeFilamentAsync(Browser browser, params (string Name, string Value)[] fields) =>
-        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new"), "form",
+        await browser.SubmitFormAsync(await browser.GetAsync("/inventory/new/details"), "form",
         [
             .. new[]
             {
