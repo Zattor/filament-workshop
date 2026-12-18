@@ -14,15 +14,19 @@ var german = CultureInfo.GetCultureInfo("de-DE");
 CultureInfo.DefaultThreadCurrentCulture = german;
 CultureInfo.DefaultThreadCurrentUICulture = german;
 
+// Commands of the operator, such as an immediate backup, run instead of the instance.
+if (OperatorCommands.IsCommand(args))
+{
+    return OperatorCommands.Run(args);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Logs go to stdout only.
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole();
 
-var dataDirectory = Path.GetFullPath(
-    builder.Configuration["DataDirectory"] ?? "data",
-    builder.Environment.ContentRootPath);
+var dataDirectory = InstanceConfiguration.DataDirectory(builder.Configuration, builder.Environment.ContentRootPath);
 
 // One time zone per instance; an unknown id stops the start.
 var timeZone = TimeZoneInfo.FindSystemTimeZoneById(builder.Configuration["TimeZone"] ?? "Europe/Berlin");
@@ -43,7 +47,7 @@ var catalogSnapshot = Path.GetFullPath(
     builder.Configuration["CatalogSnapshot"] ?? Path.Combine("Catalog", "open-filament-database.json.gz"),
     AppContext.BaseDirectory);
 
-builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot);
+builder.Services.AddInfrastructure(dataDirectory, signInPath: "/login", catalogSnapshot, InstanceConfiguration.Backups(builder.Configuration, dataDirectory));
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<CatalogService>();
@@ -66,7 +70,10 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 var app = builder.Build();
 
-await app.Services.MigrateDatabaseAsync();
+if (await app.Services.MigrateDatabaseAsync() is { } backupBeforeMigration)
+{
+    app.Logger.LogInformation("Backed up the database to {Path} before migrating it.", backupBeforeMigration);
+}
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -115,5 +122,6 @@ app.MapInventoryExport();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();
+return 0;
 
 public partial class Program;

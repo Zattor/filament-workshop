@@ -3,6 +3,7 @@ using FilamentWorkshop.Core.Accounts;
 using FilamentWorkshop.Core.Catalog;
 using FilamentWorkshop.Core.Inventory;
 using FilamentWorkshop.Infrastructure.Accounts;
+using FilamentWorkshop.Infrastructure.Backups;
 using FilamentWorkshop.Infrastructure.Catalog;
 using FilamentWorkshop.Infrastructure.Inventory;
 using FilamentWorkshop.Infrastructure.Persistence;
@@ -25,11 +26,13 @@ public static class InfrastructureRegistration
     /// <param name="dataDirectory">Absolute path of the directory that holds the SQLite file.</param>
     /// <param name="signInPath">The page a request without a session is sent to.</param>
     /// <param name="catalogSnapshot">Absolute path of the catalogue snapshot that ships with the application.</param>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string dataDirectory, string signInPath, string catalogSnapshot)
+    /// <param name="backups">Where backups of the database go and how many are kept.</param>
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, string dataDirectory, string signInPath, string catalogSnapshot, BackupSettings backups)
     {
         var connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(dataDirectory, DatabaseFileName),
+            DataSource = DatabasePath(dataDirectory),
         }.ToString();
 
         services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
@@ -72,16 +75,43 @@ public static class InfrastructureRegistration
         services.AddScoped<ICatalogRepository, CatalogRepository>();
         services.AddSingleton<ICatalogSource>(new OpenFilamentDatabaseSnapshot(catalogSnapshot));
 
+        services.AddSingleton(provider => new DatabaseBackups(DatabasePath(dataDirectory), backups, provider.GetRequiredService<TimeProvider>()));
+        services.AddHostedService<DailyBackup>();
+
         return services;
     }
 
-    /// <summary>Creates the data directory if needed and applies pending migrations.</summary>
-    public static async Task MigrateDatabaseAsync(this IServiceProvider services)
+    /// <summary>
+    /// Backs the database up at once, for the operator's command. The running instance need not be stopped for it.
+    /// </summary>
+    /// <returns>The path of the new backup, or null if there is no database to back up yet.</returns>
+    public static string? BackUpNow(string dataDirectory, BackupSettings backups, TimeProvider time)
+    {
+        var database = DatabasePath(dataDirectory);
+        return File.Exists(database) ? new DatabaseBackups(database, backups, time).Create(BackupKind.Manual) : null;
+    }
+
+    private static string DatabasePath(string dataDirectory) => Path.Combine(dataDirectory, DatabaseFileName);
+
+    /// <summary>
+    /// Creates the data directory if needed and applies pending migrations.
+    /// An existing database is backed up first, so that a failed or unwanted migration can be undone by hand.
+    /// </summary>
+    /// <returns>The path of the backup made before migrating, or null if none was needed.</returns>
+    public static async Task<string?> MigrateDatabaseAsync(this IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+        var backups = scope.ServiceProvider.GetRequiredService<DatabaseBackups>();
 
-        Directory.CreateDirectory(Path.GetDirectoryName(database.GetDbConnection().DataSource)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(backups.DatabasePath)!);
+        string? backup = null;
+        if (File.Exists(backups.DatabasePath) && (await database.GetPendingMigrationsAsync()).Any())
+        {
+            backup = backups.Create(BackupKind.BeforeMigration);
+        }
+
         await database.MigrateAsync();
+        return backup;
     }
 }
